@@ -2410,7 +2410,7 @@ public enum ExerciseDuplicateService {
     /// Clave del movimiento: el nombre canónico del catálogo cuando el nombre
     /// aparece en la tabla explícita y, si no, el propio nombre normalizado.
     /// Dos nombres distintos nunca comparten clave por traducción.
-    public static func canonicalKey(for name: String) -> String {
+    nonisolated public static func canonicalKey(for name: String) -> String {
         let normalizedName: String = normalize(name)
         return aliasIndex[normalizedName] ?? normalizedName
     }
@@ -2426,7 +2426,7 @@ public enum ExerciseDuplicateService {
 
     // MARK: Normalización
 
-    private static func normalize(_ text: String) -> String {
+    nonisolated private static func normalize(_ text: String) -> String {
         let folded: String = ExerciseRules.comparisonKey(text)
         let collapsed: String = folded
             .components(separatedBy: .whitespacesAndNewlines)
@@ -2440,7 +2440,7 @@ public enum ExerciseDuplicateService {
     /// Nombre en castellano de cada ejercicio del catálogo con sus alias
     /// (variantes en castellano y nombres en inglés habituales). Es la única
     /// fuente de equivalencias: lo que no esté aquí sólo casa consigo mismo.
-    private static let canonicalGroups: [String: [String]] = [
+    nonisolated private static let canonicalGroups: [String: [String]] = [
         "Press banca plano": [
             "press banca", "press de banca", "press plano", "bench press",
             "flat bench press", "barbell bench press", "press banca con barra"
@@ -2686,7 +2686,7 @@ public enum ExerciseDuplicateService {
     ]
 
     /// Índice nombre normalizado → nombre canónico en castellano.
-    private static let aliasIndex: [String: String] = {
+    nonisolated private static let aliasIndex: [String: String] = {
         var index: [String: String] = [:]
 
         for canonical in canonicalGroups.keys.sorted() {
