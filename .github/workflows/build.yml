@@ -1,8 +1,8 @@
 name: Build Unsigned IPA
 
+# Solo ejecucion manual (Actions -> Build Unsigned IPA -> Run workflow), por
+# decision del propietario: las fusiones en main no gastan minutos de Actions.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
