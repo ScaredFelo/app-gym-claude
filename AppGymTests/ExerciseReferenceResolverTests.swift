@@ -439,8 +439,8 @@ final class ExerciseReferenceResolverTests: XCTestCase {
             candidates: [
                 candidate(
                     id: id(17),
-                    key: "press_banca",
                     name: "Press banca",
+                    key: "press_banca",
                     primaryMuscle: .chest,
                     equipment: .declared(.dumbbell)
                 )
@@ -653,8 +653,8 @@ final class ExerciseReferenceResolverTests: XCTestCase {
             candidates: [
                 candidate(
                     id: id(34),
-                    key: "press_banca",
                     name: "Press banca con barra",
+                    key: "press_banca",
                     primaryMuscle: .chest,
                     equipment: .declared(.olympicBar)
                 )
@@ -756,14 +756,14 @@ final class ExerciseReferenceResolverTests: XCTestCase {
             candidates: [
                 candidate(
                     id: id(39),
-                    key: "press_banca",
                     name: "Press banca plano",
+                    key: "press_banca",
                     primaryMuscle: .chest
                 ),
                 candidate(
                     id: id(40),
-                    key: "press_banca",
                     name: "Press banca inclinado",
+                    key: "press_banca",
                     primaryMuscle: .chest
                 )
             ]
