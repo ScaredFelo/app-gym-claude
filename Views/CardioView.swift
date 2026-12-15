@@ -877,7 +877,17 @@ private struct CardioSessionView: View {
 
         // Recuperar una sesión terminada puede volver a pasar por aquí: si ya
         // está guardada no se duplica en el historial.
-        if existingSession(startDate: viewModel.startedAt, routineName: viewModel.type.sessionName) != nil {
+        // Si no se puede comprobar, no se guarda: tratar el fallo como «no
+        // existe» podría duplicar la sesión en el historial.
+        let alreadySaved: WorkoutSession?
+        do {
+            alreadySaved = try existingSession(startDate: viewModel.startedAt, routineName: viewModel.type.sessionName)
+        } catch {
+            print("[Persistence] No se pudo comprobar si la sesión de cardio ya estaba guardada: \(error)")
+            saveErrorMessage = "No se ha podido comprobar si la sesión de cardio ya estaba guardada, así que no se ha guardado. Sigue en pantalla: vuelve a intentarlo."
+            return
+        }
+        if alreadySaved != nil {
             didPersistSession = true
             viewModel.clearPersistedSnapshot()
             return
@@ -907,7 +917,7 @@ private struct CardioSessionView: View {
 
     /// Sesión ya guardada con el mismo inicio y modalidad (margen de 2 s por
     /// las diferencias de redondeo entre intentos).
-    private func existingSession(startDate: Date, routineName: String) -> WorkoutSession? {
+    private func existingSession(startDate: Date, routineName: String) throws -> WorkoutSession? {
         let lowerBound: Date = startDate.addingTimeInterval(-2.0)
         let upperBound: Date = startDate.addingTimeInterval(2.0)
         let descriptor = FetchDescriptor<WorkoutSession>(
@@ -917,7 +927,7 @@ private struct CardioSessionView: View {
                     && session.startDate <= upperBound
             }
         )
-        return (try? modelContext.fetch(descriptor))?.first
+        return try modelContext.fetch(descriptor).first
     }
 
     private func clockString(_ seconds: TimeInterval) -> String {
