@@ -36,6 +36,45 @@ enum PersistenceService {
     }
 }
 
+// MARK: - Lecturas sin silenciar errores
+
+/// Lecturas que nunca confunden un fallo con «no hay datos».
+///
+/// Antes varias importaciones y la copia de seguridad usaban
+/// `(try? context.fetch(...)) ?? []`: si SwiftData no podía leer, el código
+/// seguía como si la base estuviera vacía (y, por ejemplo, creaba ejercicios
+/// duplicados o generaba una copia sin carpetas sin avisar).
+enum PersistenceRead {
+    /// Lee todas las filas que pide `descriptor` y propaga cualquier error.
+    ///
+    /// Única excepción, la misma que `WorkoutSessionRoutineLinkStore`: si el
+    /// contenedor **no registra** ese modelo (un store de prueba con un esquema
+    /// anterior), no hay filas que leer y se devuelve una lista vacía. Con el
+    /// esquema de la app todos los modelos están registrados, así que en
+    /// producción un fallo siempre se propaga.
+    static func fetchAllIfRegistered<T: PersistentModel>(
+        _ descriptor: FetchDescriptor<T>,
+        in context: ModelContext
+    ) throws -> [T] {
+        do {
+            return try context.fetch(descriptor)
+        } catch {
+            guard isRegistered(T.self, in: context) else { return [] }
+            throw error
+        }
+    }
+
+    /// `true` si el esquema del contenedor incluye el modelo. El nombre se
+    /// acepta tal cual y con prefijo de módulo.
+    static func isRegistered<T: PersistentModel>(_ type: T.Type, in context: ModelContext) -> Bool {
+        let name: String = String(describing: type)
+        let registered: [String] = Array(context.container.schema.entitiesByName.keys)
+        return registered.contains(name) || registered.contains { (candidate: String) -> Bool in
+            return candidate.hasSuffix("." + name)
+        }
+    }
+}
+
 // MARK: - Borrado de ejercicios
 
 /// Borrado seguro de un ejercicio del catálogo.
