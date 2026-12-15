@@ -53,7 +53,7 @@ Views/Modifiers/              modificadores (big picture, teclado)
 Theme/                        paleta, tipografía y componentes del HUD "Endfield"
 Widgets/                      Live Activity y widget de racha
 Resources/                    ExerciseCatalog.json (catálogo empaquetado)
-AppGymTests/                  XCTest (1.203 funciones de test; no se ejecutan en CI)
+AppGymTests/                  XCTest (1.121 funciones de test; CI las compila, no las ejecuta)
 project.yml                   definición XcodeGen
 .github/workflows/build.yml   build Release + IPA sin firmar (sin XCTest)
 ```
@@ -120,7 +120,7 @@ Definidos en `App.swift`:
 10. `WorkoutSessionCleanup.closeStaleSessions(context:keeping:)` con el `activeWorkoutID` guardado.
 11. `WidgetStreakStore.refresh(modelContext:)`.
 
-La secuencia vive en `LaunchTasks.run(container:)`. No contiene ninguna llamada a `ExerciseDuplicateService`: abrir la app no fusiona ejercicios.
+La secuencia vive en `LaunchTasks.run(container:)`. Abrir la app no fusiona ejercicios (el servicio de fusión se retiró del código, ver §15.2).
 
 Además: `.onOpenURL` entrega archivos a `RoutineImportCoordinator`; al volver a `.active` se refresca el snapshot del widget si tiene más de 30 s.
 
@@ -302,7 +302,7 @@ Las pruebas de concurrencia esperan señales internas de encolado o concesión. 
 ### 6.2 Ejercicios
 
 - `ExerciseListView` con chips de filtro (`ExerciseFilterState`, compartido con el selector de sustitución), lista, detalle (`ExerciseDetailSheetView`) y edición (`ExerciseSettingsView`).
-- Alta de ejercicio y fusión de duplicados (ver §12).
+- Alta de ejercicio. No hay fusión de duplicados (retirada, ver §15.2).
 - El editor trabaja con **borrador local** y guarda de forma transaccional (`ExerciseSettingsSaveService`); mientras la procedencia no está disponible (`.idle`, `.loading`, `.failed`) el formulario queda en solo lectura.
 
 ### 6.3 Progreso
@@ -463,7 +463,6 @@ Ambos publican `currentBPM` y se inyectan en el ViewModel del entrenamiento y en
 - **Antes de importar** se escribe una copia automática **completa** de los datos actuales (`PreImportBackup`, sección «Copias de seguridad» de Ajustes): incluye siempre Evolución Física y todas sus fotografías, se escribe de forma atómica, se vuelve a leer y se valida, y solo entonces se permite la restauración. Si falla, la importación se cancela sin tocar los datos.
 - La restauración es atómica: valida, sustituye y hace rollback si algo falla.
 - La versión 3 añade la sección opcional `physicalProgress` con bytes, tamaño y SHA-256 de cada fotografía. Las copias v1/v2 se siguen leyendo; una copia sin sección física no toca los registros físicos actuales. La versión 2 permite que la sesión declare su rutina (`WorkoutSessionBackupDTO.routineID`); los archivos v1 conservan la atribución estructural.
-- Las copias previas a fusiones de ejercicios son **otro** formato, versionado por su cuenta (ver `ExerciseDuplicateService` y `AppGymTests/RoutineExerciseReferenceMergeTests.swift`).
 
 ### 11.2 Compartir rutina (`.appgymroutine`)
 
@@ -542,27 +541,23 @@ Modos de organización (`RoutineOrganizationMode`) y constructor asistido de 7 d
 
 ## 15. Duplicados y procedencia muscular
 
-- **`ExerciseDuplicateService`** fusiona solo cuando los nombres están en la tabla canónica del catálogo o coinciden al normalizar (mayúsculas, acentos, espacios). Conserva el que tiene historial y el nombre en castellano.
-- Antes de fusionar escribe una copia de seguridad en disco con el detalle (series, rutinas, procedencia, registros de sesión).
-- Reasigna `WorkoutSetLog.routineExerciseID` **antes** de borrar apariciones duplicadas y conserva `RoutineExercise` en una sola fila sin crear nuevas.
-- Si hay conflicto de clasificación muscular, de configuración de rutina (series, reps, peso, descanso, notas, `hasCustomRest`) o de listas personalizadas, **detiene la fusión sin borrar nada** y devuelve `DuplicateMergeNotice` en el informe. Ese aviso ya no forma parte del arranque.
-- La bandera de la fusión solo se marca si todo termina bien, cuando el servicio se invoca de forma explícita.
+- AppGym **no fusiona ejercicios duplicados**: el motor de fusión (`ExerciseDuplicateService`) y sus tests se retiraron del código (PR 4, 15-12-2026). Si hay dos ejercicios parecidos, ambos se conservan con su historial.
+- Su diccionario de equivalencias de nombres se conserva tal cual en `ExerciseAliasCatalog` (`canonicalKey(for:)`), que usan el sembrado del catálogo y la resolución de ejercicios al generar rutinas.
 
-- **Procedencia muscular** (`ExerciseMuscleProvenance` + `MuscleProvenanceStore`): cada lista (principal y secundaria) tiene su propia marca. Una lista vacía marcada como personalizada sigue vacía. Las lecturas propagan `MuscleProvenanceError`; exportación, restauración, migraciones y fusiones se detienen ante un fallo.
+- **Procedencia muscular** (`ExerciseMuscleProvenance` + `MuscleProvenanceStore`): cada lista (principal y secundaria) tiene su propia marca. Una lista vacía marcada como personalizada sigue vacía. Las lecturas propagan `MuscleProvenanceError`; exportación, restauración y migraciones se detienen ante un fallo.
 
 ### 15.1 Identidad de ejercicios (decisión vigente)
 
 - La identidad técnica de un ejercicio es su `Exercise.id` (UUID). No existe ni se creará una matrícula, un código de registro, un contador de ordinales ni un servicio de registro de ejercicios.
 - Editar un ejercicio conserva su UUID. Cambiar el nombre no crea una entidad nueva. Importar o restaurar un UUID existente reutiliza esa identidad; un UUID nuevo crea una entidad nueva.
 - El nombre es una etiqueta de presentación y una pista de resolución, nunca la identidad. Ninguna fusión nueva se decide solo por nombre.
-- `ExerciseDuplicateService` conserva sus salvaguardas y sigue disponible para una reparación explícita. Su ejecución automática al arrancar se ha retirado (ver 15.2): no se amplía ni se replica.
+- No existe servicio de fusión ni reparación de duplicados (ver 15.2).
 - Las auditorías de matrículas de `AppGym_Revision_Archive` son documentación histórica y están supersedidas por esta decisión. No se reabren ni se implementan.
 
-### 15.2 Retirada de la fusión automática al arrancar (PROMPT 12)
+### 15.2 Retirada de la fusión de duplicados
 
-- Abrir AppGym ya no ejecuta `ExerciseDuplicateService.mergeIfNeeded`. La llamada se ha retirado de la secuencia de arranque; `LaunchTasks` no contiene ninguna referencia al servicio.
-- Abrir la app no fusiona, no elimina, no renombra ni reasigna referencias de ejercicios mediante ese servicio.
-- El servicio permanece en el código con su algoritmo, sus salvaguardas y sus copias previas intactos, pero no tiene ninguna ruta automática de ejecución. Todavía no existe una fusión manual disponible para el usuario.
+- PROMPT 12 retiró la fusión automática al arrancar. Después (PR 4) se borró del código el servicio completo `ExerciseDuplicateService`, con sus copias previas a la fusión y sus tests (`ExerciseDuplicateMergeSafetyTests`, `RoutineExerciseReferenceMergeTests`). La revisión posterior (PR 6) quitó también `MuscleProvenanceStore.mergeFlags` y `ExerciseKnowledgeService.fillMissingKnowledge`, que solo usaba ese servicio.
+- Abrir la app no fusiona, no elimina, no renombra ni reasigna referencias de ejercicios. No hay fusión manual disponible.
 - La identidad definitiva de un ejercicio sigue siendo su UUID. Una coincidencia de nombre o alias no autoriza ninguna fusión.
 - `didMergeDuplicateExercises_v2` se conserva como dato histórico inerte: no se borra, no se renombra y no decide nada en el arranque.
 - No se ha modificado el esquema SwiftData, ni los formatos de copia, ni el catálogo, ni los datos persistidos.
@@ -573,10 +568,10 @@ Modos de organización (`RoutineOrganizationMode`) y constructor asistido de 7 d
 
 ### 16.1 XCTest
 
-- Target `AppGymTests`: 1.203 funciones `test…` (recuento estático a commit `5f7f81a`, sin ejecutar). **El workflow no compila ni ejecuta este target**, así que su estado es desconocido. El gate histórico era 834 pruebas, 0 fallos, 0 omitidos; si se reactiva XCTest, el recuento esperado se fija con autorización expresa.
+- Target `AppGymTests`: 1.121 funciones `test…` (recuento estático tras el PR 6). **El workflow compila este target (`build-for-testing`) pero no lo ejecuta**: se sabe que compila, no si las pruebas pasan. El gate histórico era 834 pruebas, 0 fallos, 0 omitidos; si se reactiva XCTest, el recuento esperado se fija con autorización expresa.
 - Es un `bundle.unit-test` hosted por la app: Xcode inyecta el bundle en el proceso de `AppGym`. Por eso `TestEnvironment.isTestHost` desactiva tareas de arranque y el contenedor de la app se abre en memoria.
 - Cada prueba crea su propio contenedor (`makeContainer(storeURL:)` en memoria o en un directorio temporal) y llama explícitamente al sembrado que necesita.
-- Archivos por área: `MigrationProtectionTests`, `MuscleProvenanceRobustnessTests`, `ExerciseDuplicateMergeSafetyTests`, `ExerciseDuplicateProvenanceTests`, `ExerciseSettingsIsolationTests`, `ExerciseEditorProvenanceTests`, `RoutineExerciseReferenceMergeTests`, `RoutinePreviewTests`, `RoutineSessionLinkTests`, `RoutineLinkCleanupTests`, `ProgressWorkoutHistoryTests`, `ProgressMuscleMapTests`, `ProgressHistoryFallbackTests`, `ProgressIdentityIntegrityTests`, `WeeklyMuscleVolumeTests`, `GhostHistoryTests`, `RoutineFolderTests`, `RoutineImportTests`, `RoutinePersistenceTests`, `RoutineShareTests`, `SplitExpressionParserTests`, `SplitMatrixTests`, `SplitShareImportTests`, `SplitShareSelectionTests`, `VariantAndExerciseTests`, `AnalysisTests`.
+- Archivos por área: `MigrationProtectionTests`, `MuscleProvenanceRobustnessTests`, `ExerciseDuplicateProvenanceTests` (pese al nombre, prueba el guardado de la ficha y la lectura de procedencia), `AutomaticMergeRemovalTests`, `ExerciseSettingsIsolationTests`, `ExerciseEditorProvenanceTests`, `RoutinePreviewTests`, `RoutineSessionLinkTests`, `RoutineLinkCleanupTests`, `ProgressWorkoutHistoryTests`, `ProgressMuscleMapTests`, `ProgressHistoryFallbackTests`, `ProgressIdentityIntegrityTests`, `WeeklyMuscleVolumeTests`, `GhostHistoryTests`, `RoutineFolderTests`, `RoutineImportTests`, `RoutinePersistenceTests`, `RoutineShareTests`, `SplitExpressionParserTests`, `SplitMatrixTests`, `SplitShareImportTests`, `SplitShareSelectionTests`, `VariantAndExerciseTests`, `AnalysisTests`.
 - **Reglas:** no borrar ni debilitar pruebas, no usar `XCTSkip`, no cambiar los valores esperados para que pase una implementación incorrecta. Al corregir un bug, añadir prueba de regresión.
 
 ### 16.2 Diagnóstico
@@ -585,7 +580,7 @@ Cuando falla XCTest: leer el resultado completo de GitHub Actions, `test.log` y 
 
 ### 16.3 GitHub Actions (`build.yml`)
 
-Un solo job en `macos-15`, que se lanza con push a `main` o manualmente (`workflow_dispatch`): liberar espacio → XcodeGen → mostrar versiones de Xcode/Swift → build Release sin firma (`build.log` como artefacto) → IPA → artefacto `AppGym-Unsigned-IPA`. Timeout 45 min. **No hay pasos de simulador ni de XCTest** (se retiraron porque el simulador de los runners no arrancaba de forma fiable); la versión anterior del workflow se guarda fuera del repo en `AppGym_Revision_Archive/Post_Claude/2026-12-15_build_ipa/`.
+Un solo job en `macos-15`, que se lanza con push a `main` o manualmente (`workflow_dispatch`): liberar espacio → XcodeGen → mostrar versiones de Xcode/Swift → build Release sin firma (`build.log` como artefacto) → IPA → artefacto `AppGym-Unsigned-IPA` → compilar los tests sin ejecutarlos (`build-for-testing` para simulador, `build-tests.log` como artefacto) → resumen de errores y avisos en la página de la ejecución. Timeout 45 min. **No se arranca el simulador ni se ejecuta XCTest** (se retiraron porque el simulador de los runners no arrancaba de forma fiable); la versión anterior del workflow se guarda fuera del repo en `AppGym_Revision_Archive/Post_Claude/2026-12-15_build_ipa/`.
 
 **Guardarraíl:** no ejecutar `git push`, `gh workflow run` ni ningún comando que dispare CI/CD sin petición explícita del usuario en el mensaje actual. Editar, compilar y testear en local sí está permitido (y en este entorno Windows no hay Xcode: hay que declararlo).
 
@@ -670,7 +665,7 @@ Qué NO debe pasar: <invariantes>
 | `ExerciseKnowledgeService` | Perfil biomecánico, migraciones de catálogo, reconciliación de listas musculares |
 | `ExerciseCatalogStore` | Carga del JSON del catálogo y variantes |
 | `ExerciseRules` | Orden y selección de ejercicios |
-| `ExerciseDuplicateService` | Detección y fusión segura de duplicados + copia previa |
+| `ExerciseAliasCatalog` | Diccionario de equivalencias de nombres de ejercicio (`canonicalKey(for:)`) |
 | `ExerciseSettingsSaveService` | Guardado transaccional de la ficha del ejercicio, en un contexto propio (clasificación + procedencia juntas) |
 | `SplitExpressionParser` / `SplitMatrixStore` / `SplitGenerator` | Matriz W/L/U y propuestas de split |
 | `RoutineGenerator` | Propuesta → sesiones con ejercicios reales |
