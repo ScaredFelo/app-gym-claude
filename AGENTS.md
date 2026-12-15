@@ -40,6 +40,8 @@ Eres un desarrollador experto en iOS y SwiftUI encargado del desarrollo, manteni
 
 ### Rutinas iniciales y plantillas originales
 
+> **Decisión del propietario (15-12-2026):** las cinco rutinas PUSH, PULL, LEGS, UPPER y LOWER **ya no están protegidas** en el código. Se pueden eliminar del generador (`MockDataGenerator`) en un lote de limpieza propio, que debe prepararse aparte, sin tocar el esquema SwiftData y con aviso previo al propietario. Antes de borrarlas, sus definiciones del código se han exportado al split `PPL/UL` en `docs/splits/PPL-UL.appgymsplit` (formato `.appgymsplit` v1). Los UUID se listan solo como referencia histórica.
+
 Las cinco rutinas iniciales son **plantillas originales de AppGym**, identificadas por UUID estables:
 
 | Rutina | UUID |
@@ -52,7 +54,7 @@ Las cinco rutinas iniciales son **plantillas originales de AppGym**, identificad
 
 Reglas:
 
-1. Conservar sus definiciones originales en el catálogo interno y en el generador mientras existan en el proyecto. Su descubrimiento e incorporación como easter egg se implementará en una fase futura; no implementarlo todavía.
+1. Mientras existan en el proyecto, no alterar sus definiciones fuera del lote de borrado autorizado. El antiguo plan de incorporarlas como easter egg queda sustituido por el split `PPL/UL` (`docs/splits/PPL-UL.appgymsplit`).
 2. Nunca identificarlas exclusivamente por su nombre. Utilizar sus UUID estables.
 3. Una restauración normal restaura **exactamente las rutinas contenidas en el archivo**. No inserta automáticamente estas cinco si no aparecen en él, no las conserva por encima de lo que declara el backup y no añade excepciones especiales en `BackupManager`.
 4. No duplicar rutinas ni sobrescribir una rutina del archivo con una plantilla que no esté en él.

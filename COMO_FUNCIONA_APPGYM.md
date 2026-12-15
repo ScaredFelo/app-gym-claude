@@ -234,6 +234,8 @@ Lo usan `ActiveWorkoutViewModel` (descartar entrenamiento) y `AnalyticsView` (bo
 
 ### 5.5 Rutinas iniciales y plantillas originales
 
+> **Decisión del propietario (15-12-2026):** las cinco rutinas PUSH, PULL, LEGS, UPPER y LOWER **ya no están protegidas** en el código. Se pueden eliminar del generador (`MockDataGenerator`) en un lote de limpieza propio, que debe prepararse aparte, sin tocar el esquema SwiftData y con aviso previo al propietario. Antes de borrarlas, sus definiciones del código se han exportado al split `PPL/UL` en `docs/splits/PPL-UL.appgymsplit` (formato `.appgymsplit` v1). Los UUID se listan solo como referencia histórica.
+
 Rutinas sembradas con UUID estables:
 
 | Rutina | UUID |
