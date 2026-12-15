@@ -254,7 +254,14 @@ enum SplitImportService {
         let payload: RoutineSplitPayload = request.payload
         try validate(payload)
 
-        let folders: [RoutineFolder] = (try? context.fetch(FetchDescriptor<RoutineFolder>())) ?? []
+        // Sin poder leer las carpetas no se puede elegir un nombre libre: se
+        // detiene antes de escribir nada.
+        let folders: [RoutineFolder]
+        do {
+            folders = try PersistenceRead.fetchAllIfRegistered(FetchDescriptor<RoutineFolder>(), in: context)
+        } catch {
+            throw SplitImportError.importFailed
+        }
 
         let requestedName: String
         switch mode {
@@ -273,8 +280,10 @@ enum SplitImportService {
                 try RoutineService.archiveActiveRoutinesForOrganizationReplacement(context: context)
             }
 
-            var routines: [Routine] = (try? context.fetch(FetchDescriptor<Routine>())) ?? []
-            var exercises: [Exercise] = (try? context.fetch(FetchDescriptor<Exercise>())) ?? []
+            // Un fallo de lectura cae en el `catch`, que hace `rollback`: nunca
+            // se importa como si no hubiera ejercicios (crearía duplicados).
+            var routines: [Routine] = try context.fetch(FetchDescriptor<Routine>())
+            var exercises: [Exercise] = try context.fetch(FetchDescriptor<Exercise>())
             let nextFolderOrder: Int = (folders.map(\.sortOrder).max() ?? -1) + 1
 
             let folder: RoutineFolder = RoutineFolder(name: folderName, sortOrder: nextFolderOrder)

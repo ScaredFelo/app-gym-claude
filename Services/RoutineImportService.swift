@@ -382,8 +382,16 @@ enum RoutineImportService {
         // validación, aunque la petición se construya por otra vía.
         try validate(payload)
 
-        let routines: [Routine] = (try? context.fetch(FetchDescriptor<Routine>())) ?? []
-        let exercises: [Exercise] = (try? context.fetch(FetchDescriptor<Exercise>())) ?? []
+        // Si no se pueden leer las rutinas o los ejercicios existentes, no se
+        // importa nada: tratarlos como «vacíos» crearía ejercicios duplicados.
+        let routines: [Routine]
+        let exercises: [Exercise]
+        do {
+            routines = try context.fetch(FetchDescriptor<Routine>())
+            exercises = try context.fetch(FetchDescriptor<Exercise>())
+        } catch {
+            throw RoutineImportError.importFailed
+        }
 
         let previousAutosave: Bool = context.autosaveEnabled
         context.autosaveEnabled = false
@@ -433,7 +441,12 @@ enum RoutineImportService {
         let trimmed: String = RoutineFolderService.normalizedName(name)
         guard !trimmed.isEmpty else { throw RoutineImportError.importFailed }
 
-        let folders: [RoutineFolder] = (try? context.fetch(FetchDescriptor<RoutineFolder>())) ?? []
+        // Un fallo de lectura no puede crear una segunda carpeta con el mismo
+        // nombre: se propaga y la importación hace `rollback`.
+        let folders: [RoutineFolder] = try PersistenceRead.fetchAllIfRegistered(
+            FetchDescriptor<RoutineFolder>(),
+            in: context
+        )
         let folder: RoutineFolder
 
         if let existing: RoutineFolder = existingFolder(named: trimmed, in: folders) {
@@ -446,7 +459,7 @@ enum RoutineImportService {
             context.insert(folder)
         }
 
-        let allRoutines: [Routine] = (try? context.fetch(FetchDescriptor<Routine>())) ?? []
+        let allRoutines: [Routine] = try context.fetch(FetchDescriptor<Routine>())
         let siblings: [Routine] = RoutineFolderService.routines(in: folder, from: allRoutines)
             .filter { $0.id != routine.id }
         routine.sortOrder = (siblings.map(\.sortOrder).max() ?? -1) + 1

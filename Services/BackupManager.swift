@@ -1369,10 +1369,17 @@ enum BackupManager {
         // aparentemente válida: se propaga y la exportación se detiene.
         let exercises: [Exercise] = try context.fetch(FetchDescriptor<Exercise>())
         let provenanceByID: [UUID: MuscleClassificationProvenance] = try MuscleProvenanceStore.flagsByExerciseID(in: context)
-        let assistedPlans: [AssistedWeekPlan] = (try? context.fetch(FetchDescriptor<AssistedWeekPlan>())) ?? []
-        let folders: [RoutineFolder] = (try? context.fetch(
-            FetchDescriptor<RoutineFolder>(sortBy: [SortDescriptor(\RoutineFolder.sortOrder)])
-        )) ?? []
+        // Igual para el plan asistido y las carpetas: una copia sin ellos no
+        // puede presentarse como completa. Solo un store sin esas tablas
+        // (esquema anterior) se trata como «sin filas».
+        let assistedPlans: [AssistedWeekPlan] = try PersistenceRead.fetchAllIfRegistered(
+            FetchDescriptor<AssistedWeekPlan>(),
+            in: context
+        )
+        let folders: [RoutineFolder] = try PersistenceRead.fetchAllIfRegistered(
+            FetchDescriptor<RoutineFolder>(sortBy: [SortDescriptor(\RoutineFolder.sortOrder)]),
+            in: context
+        )
         var issues: [BackupIssue] = []
 
         // La identidad rutina ↔ sesión se lee en una sola consulta y viaja con
@@ -2707,10 +2714,14 @@ enum BackupManager {
         physicalProgress: PhysicalProgressRestorePreparation?,
         deleteLinks: LinkCleaner
     ) throws -> [UUID] {
-        // `try?` para que una copia sobre una base sin el modelo de carpetas
-        // (por ejemplo, un store de prueba con un esquema anterior) siga
-        // restaurando rutinas y sesiones con normalidad.
-        let existingFolders: [RoutineFolder] = (try? context.fetch(FetchDescriptor<RoutineFolder>())) ?? []
+        // Una base sin el modelo de carpetas (un store de prueba con un esquema
+        // anterior) sigue restaurando rutinas y sesiones con normalidad. Un
+        // fallo de lectura real detiene la restauración, que hace `rollback`,
+        // en lugar de dejar carpetas antiguas huérfanas.
+        let existingFolders: [RoutineFolder] = try PersistenceRead.fetchAllIfRegistered(
+            FetchDescriptor<RoutineFolder>(),
+            in: context
+        )
         for folder in existingFolders {
             context.delete(folder)
         }
