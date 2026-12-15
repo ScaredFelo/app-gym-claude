@@ -2,6 +2,8 @@
 .DS_Store
 
 # Xcode / artefactos de compilación
+# El proyecto lo genera XcodeGen desde project.yml (`xcodegen generate`).
+AppGym.xcodeproj/
 DerivedData/
 build/
 *.ipa

@@ -29,7 +29,7 @@ La interfaz está **en español**, con rótulos técnicos en mayúsculas y códi
 
 - **Lenguaje/UI:** Swift 5 (modo de lenguaje), SwiftUI, SwiftData, Combine (`ObservableObject` + `@Published`), Charts, ActivityKit, WidgetKit, HealthKit, CoreBluetooth, AVFoundation, UserNotifications.
 - **Deployment target:** iOS 17.0. Hay código con `#available(iOS 26.0, *)` y `#if compiler(>=6.2)` para APIs nuevas.
-- **Proyecto generado con XcodeGen** a partir de `project.yml` (`xcodegen generate`). El `.xcodeproj` es un artefacto; la fuente de verdad es `project.yml` + el esquema declarado en él.
+- **Proyecto generado con XcodeGen** a partir de `project.yml` (`xcodegen generate`). El `.xcodeproj` es un artefacto: no está en Git (`.gitignore`) y se genera con `xcodegen generate`. La fuente de verdad es `project.yml` + el esquema declarado en él.
 - **Targets:**
   - `AppGym` (app, `com.jordiferres.appgym`), frameworks HealthKit, CoreBluetooth, ActivityKit.
   - `AppGymTests` (`bundle.unit-test`, hosted por la app), XCTest.
