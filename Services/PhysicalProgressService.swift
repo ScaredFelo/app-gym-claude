@@ -904,7 +904,7 @@ enum PhysicalProgressService {
             )
 
             context.delete(photo)
-            if let deletedEntryID {
+            if deletedEntryID != nil {
                 if let entry {
                     context.delete(entry)
                 }
@@ -969,7 +969,7 @@ enum PhysicalProgressService {
             )
 
             context.delete(photo)
-            if let deletedEntryID {
+            if deletedEntryID != nil {
                 if let entry {
                     context.delete(entry)
                 }

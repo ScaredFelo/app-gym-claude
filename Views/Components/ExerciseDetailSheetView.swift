@@ -390,18 +390,6 @@ struct FrequencyCard: View {
     }
 }
 
-/// Título de sección técnico.
-struct DetailSectionTitle: View {
-    let title: String
-
-    var body: some View {
-        Text(title.uppercased())
-            .font(EndfieldFont.label(9.0))
-            .tracking(1.2)
-            .foregroundStyle(EndfieldPalette.textSecondary)
-    }
-}
-
 /// Ficha de análisis biomecánico con barra de acento lateral.
 struct BiomechanicalInfoCard: View {
     let icon: String

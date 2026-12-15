@@ -81,14 +81,6 @@ public final class AudioAlertService {
         }
     }
 
-    public func playBpmTargetReachedAlert() {
-        configureAudioSession(options: [.mixWithOthers])
-        AudioServicesPlaySystemSound(1016)
-
-        let generator = UIImpactFeedbackGenerator(style: .heavy)
-        generator.impactOccurred()
-    }
-
     // MARK: - Avisos de cardio
 
     /// Mitad del objetivo: un pitido medio, breve, para no tapar la música.

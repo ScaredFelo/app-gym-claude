@@ -88,12 +88,6 @@ enum LiveActivityFormat {
         return bpm > 0 ? "\(bpm) BPM" : "-- BPM"
     }
 
-    static func setLabel(_ set: LiveActivityCompletedSet) -> String {
-        // Sin carga (cardio e isométricos) solo se muestra la duración.
-        guard set.weight > 0 else { return "Serie \(set.id): \(set.reps)" }
-        return "Serie \(set.id): \(weightText(set.weight)) kg × \(set.reps)"
-    }
-
     /// Etiqueta de serie compacta de consola: `S-01 · 60KG × 8`.
     static func setRow(_ set: LiveActivityCompletedSet) -> String {
         guard set.weight > 0 else {

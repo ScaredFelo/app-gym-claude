@@ -128,14 +128,6 @@ enum PlateCalculatorService {
         }
         return "Por lado: \(plateText(result.platesPerSide)) kg"
     }
-
-    static func achievedText(for result: PlateCalculationResult) -> String {
-        let achieved: String = UserSettingsManager.formatted(result.achievedTotalWeight)
-        if result.isExact {
-            return "Total: \(achieved) kg"
-        }
-        return "Total aprox.: \(achieved) kg"
-    }
 }
 
 // MARK: - Hex color helper

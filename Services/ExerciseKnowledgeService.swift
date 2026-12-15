@@ -762,19 +762,6 @@ public enum ExerciseKnowledgeService {
         apply(inferred, to: exercise, overwriteTexts: true, provenance: provenance)
     }
 
-    /// Rellena los textos biomecánicos vacíos y realinea músculos y rango con el
-    /// perfil, sin sobrescribir los textos que el usuario ya tenga escritos ni
-    /// sus clasificaciones manuales. Lo usa la unificación de ejercicios al
-    /// renombrar un duplicado.
-    @MainActor
-    public static func fillMissingKnowledge(
-        for exercise: Exercise,
-        provenance: MuscleClassificationProvenance
-    ) {
-        let inferred: ResolvedExerciseInfo = inferredInfo(for: exercise)
-        apply(inferred, to: exercise, overwriteTexts: false, provenance: provenance)
-    }
-
     private static func apply(
         _ info: ResolvedExerciseInfo,
         to exercise: Exercise,
