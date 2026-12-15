@@ -841,7 +841,11 @@ private struct RoutineCollectionScreen: View {
                 item.sortOrder = position
             }
         }
-        PersistenceService.save(modelContext, operation: "reordenar las rutinas")
+        // Si falla, se deshace el cambio para que la lista muestre el orden
+        // que de verdad está guardado.
+        if !PersistenceService.saveOrRollback(modelContext, operation: "reordenar las rutinas") {
+            saveErrorMessage = "No se ha podido guardar el nuevo orden de las rutinas. Se ha recuperado el orden anterior."
+        }
     }
 
     private func enterEditMode() {
@@ -863,7 +867,11 @@ private struct RoutineCollectionScreen: View {
     }
 
     private func confirmEditMode() {
-        PersistenceService.save(modelContext, operation: "guardar la edición de rutinas")
+        // Si falla, el modo edición sigue abierto para poder reintentarlo.
+        guard PersistenceService.save(modelContext, operation: "guardar la edición de rutinas") else {
+            saveErrorMessage = "No se han podido guardar los cambios de las rutinas. Sigues en modo edición: vuelve a pulsar para reintentarlo."
+            return
+        }
         exitEditMode()
     }
 

@@ -398,7 +398,7 @@ public struct BigPictureWorkoutView: View {
             get: { routineExercise.notes },
             set: {
                 routineExercise.notes = $0
-                PersistenceService.save(modelContext, operation: "guardar el estado del entrenamiento")
+                viewModel.persist(modelContext, operation: "guardar las notas del ejercicio")
             }
         )
     }

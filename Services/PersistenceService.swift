@@ -11,7 +11,10 @@ import SwiftData
 /// el resultado y deja el error en el log con la operación que lo provocó.
 enum PersistenceService {
     /// Intenta guardar y devuelve si se ha escrito de verdad.
-    @discardableResult
+    ///
+    /// Sin `@discardableResult`: ignorar el resultado genera un aviso del
+    /// compilador, para que ninguna pantalla vuelva a dar por guardado algo
+    /// que no se ha escrito. Quien lo ignore a propósito debe escribir `_ =`.
     static func save(_ context: ModelContext, operation: String) -> Bool {
         do {
             try context.save()
@@ -24,7 +27,6 @@ enum PersistenceService {
 
     /// Guarda y, si falla, deshace los cambios pendientes para que la interfaz
     /// no muestre datos que no están en disco.
-    @discardableResult
     static func saveOrRollback(_ context: ModelContext, operation: String) -> Bool {
         if save(context, operation: operation) {
             return true

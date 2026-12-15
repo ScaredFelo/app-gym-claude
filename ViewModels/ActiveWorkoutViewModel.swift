@@ -1625,7 +1625,11 @@ public final class ActiveWorkoutViewModel: ObservableObject {
     /// Guardado de las acciones intermedias (series, ejercicios, notas). Si
     /// falla se avisa al usuario; el entrenamiento no se pierde porque cada
     /// serie se guarda por separado.
-    private func persist(_ context: ModelContext, operation: String) {
+    ///
+    /// Las vistas del entrenamiento (`ActiveWorkoutView`, `BigPictureWorkoutView`)
+    /// también lo usan para sus guardados intermedios. No hace `rollback`:
+    /// deshacer los cambios pendientes podría borrar series de la sesión activa.
+    func persist(_ context: ModelContext, operation: String) {
         guard !PersistenceService.save(context, operation: operation) else { return }
         saveErrorMessage = "No se han podido guardar los últimos cambios (\(operation)). Comprueba el espacio libre del dispositivo."
     }
