@@ -832,15 +832,4 @@ enum WorkoutMetricsCalculator {
         let seconds: Int = totalSeconds % 60
         return String(format: "%02d:%02d", minutes, seconds)
     }
-
-    static func formatInterval(_ interval: TimeInterval) -> String {
-        let totalSeconds: Int = max(0, Int(interval.rounded()))
-        let minutes: Int = totalSeconds / 60
-        let seconds: Int = totalSeconds % 60
-
-        if minutes > 0 {
-            return "\(minutes) min \(seconds) s"
-        }
-        return "\(seconds) s"
-    }
 }

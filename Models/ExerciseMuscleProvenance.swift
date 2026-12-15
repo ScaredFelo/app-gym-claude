@@ -117,7 +117,7 @@ public enum MuscleProvenanceSnapshot: Equatable {
     /// decidir como si no hubiera personalización.
     public func flags(for exerciseID: UUID) -> MuscleClassificationProvenance? {
         guard case .loaded(let byExercise) = self else { return nil }
-        return byExercise[exerciseID] ?? .none
+        return byExercise[exerciseID] ?? MuscleClassificationProvenance.none
     }
 
     /// Mapa completo de marcas, o `nil` mientras no haya una consulta correcta.
@@ -272,28 +272,6 @@ public enum MuscleProvenanceStore {
 
         keeper.hasCustomPrimaryMuscles = consolidated.hasCustomPrimary
         keeper.hasCustomSecondaryMuscles = consolidated.hasCustomSecondary
-    }
-
-    /// Traslada la procedencia de un ejercicio unificado al que se conserva y
-    /// elimina la fila del duplicado. Sin esto, una personalización del
-    /// ejercicio absorbido se perdería al borrarlo.
-    ///
-    /// - Throws: `MuscleProvenanceError` si falla alguna de las lecturas o
-    ///   escrituras necesarias.
-    public static func mergeFlags(
-        from duplicateID: UUID,
-        into keeperID: UUID,
-        in context: ModelContext
-    ) throws {
-        let duplicateFlags: MuscleClassificationProvenance = try flags(for: duplicateID, in: context)
-        var keeperFlags: MuscleClassificationProvenance = try flags(for: keeperID, in: context)
-        keeperFlags.hasCustomPrimary = keeperFlags.hasCustomPrimary || duplicateFlags.hasCustomPrimary
-        keeperFlags.hasCustomSecondary = keeperFlags.hasCustomSecondary || duplicateFlags.hasCustomSecondary
-
-        try setFlags(keeperFlags, for: keeperID, in: context)
-        if duplicateID != keeperID {
-            try setFlags(.none, for: duplicateID, in: context)
-        }
     }
 
     // MARK: Interno

@@ -6,6 +6,21 @@ import SwiftData
 
 // MARK: - Cálculo del volumen semanal
 
+/// Serie planificada de las pruebas. Vive a nivel de archivo porque la usan
+/// `WeeklyMuscleVolumeCalculationTests` y `ShoulderMuscleVolumeTests`; dentro
+/// de la primera clase era privada y la segunda no la veía (no compilaba).
+private struct PlannedSet {
+    let exercise: Exercise
+    let reps: Int
+    let completed: Bool
+
+    init(_ exercise: Exercise, reps: Int = 8, completed: Bool = true) {
+        self.exercise = exercise
+        self.reps = reps
+        self.completed = completed
+    }
+}
+
 /// Verifica que la gráfica de volumen separa series objetivo y secundarias a
 /// partir de los datos reales de las sesiones (nunca del nombre del ejercicio
 /// por sí solo) y que ambas categorías comparten la misma semana.
@@ -30,18 +45,6 @@ final class WeeklyMuscleVolumeCalculationTests: XCTestCase {
     }
 
     // MARK: Utilidades
-
-    private struct PlannedSet {
-        let exercise: Exercise
-        let reps: Int
-        let completed: Bool
-
-        init(_ exercise: Exercise, reps: Int = 8, completed: Bool = true) {
-            self.exercise = exercise
-            self.reps = reps
-            self.completed = completed
-        }
-    }
 
     private func exercise(
         _ name: String,

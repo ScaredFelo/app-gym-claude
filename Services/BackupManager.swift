@@ -638,15 +638,6 @@ enum BackupManager {
         return "AppGym_Backup_\(makeDateFormatter("yyyy-MM-dd").string(from: Date())).json"
     }
 
-    /// Genera el documento JSON con rutinas, ejercicios, sesiones (series,
-    /// tiempos y muestras de BPM) y ajustes del gimnasio.
-    ///
-    /// Se mantiene por compatibilidad con las llamadas existentes. Para poder
-    /// mostrar avisos de integridad, usar `createBackup(context:)`.
-    static func createBackupDocument(context: ModelContext) throws -> WorkoutBackupDocument {
-        return try createBackup(context: context).document
-    }
-
     /// Genera el backup y devuelve también las incidencias detectadas durante
     /// la exportación. Un aviso no impide generar el archivo, pero evita
     /// presentarlo como una copia completamente íntegra.

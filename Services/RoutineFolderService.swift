@@ -353,12 +353,17 @@ enum RoutineFolderService {
         to folder: RoutineFolder?,
         context: ModelContext
     ) throws {
-        let folders: [RoutineFolder] = (try? context.fetch(FetchDescriptor<RoutineFolder>())) ?? []
+        // Un fallo de lectura se propaga: tratarlo como «no hay carpetas»
+        // dejaría la rutina en su carpeta actual y también en la nueva.
+        let folders: [RoutineFolder] = try PersistenceRead.fetchAllIfRegistered(
+            FetchDescriptor<RoutineFolder>(),
+            in: context
+        )
         let current: RoutineFolder? = RoutineFolderService.folder(containing: routine, from: folders)
 
         guard current?.id != folder?.id else { return }
 
-        let allRoutines: [Routine] = (try? context.fetch(FetchDescriptor<Routine>())) ?? []
+        let allRoutines: [Routine] = try context.fetch(FetchDescriptor<Routine>())
 
         let destinationSiblings: [Routine]
         if let folder {

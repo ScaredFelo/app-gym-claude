@@ -295,11 +295,6 @@ final class PhysicalProgressReminderService {
         }
     }
 
-    /// Desactiva el recordatorio y retira solo sus avisos.
-    func cancelReminders() {
-        dependencies.scheduler.cancelAll()
-    }
-
     // MARK: Internos
 
     private func save(_ preferences: PhysicalProgressReminderPreferences) {

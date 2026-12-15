@@ -56,22 +56,6 @@ enum OnboardingService {
         }
     }
 
-    /// Importa una copia JSON en un solo paso. Se mantiene para las llamadas que
-    /// no necesitan revisar los avisos antes de aplicar el archivo.
-    static func importBackup(from url: URL, context: ModelContext) -> Result<Void, Error> {
-        switch prepareBackup(from: url, context: context) {
-        case .success(let plan):
-            switch confirmBackup(plan, context: context) {
-            case .success:
-                return .success(())
-            case .failure(let error):
-                return .failure(error)
-            }
-        case .failure(let error):
-            return .failure(error)
-        }
-    }
-
     // MARK: - Preferencias
 
     /// Escribe en `UserDefaults` el equipamiento y las pulsaciones elegidos.

@@ -401,7 +401,12 @@ enum RoutineService {
     /// constructor asistido. Al aplicar un plan automático o manual se conserva
     /// el registro histórico, pero deja de estar activo.
     private static func deactivateAssistedWeekPlans(context: ModelContext) throws {
-        let plans: [AssistedWeekPlan] = (try? context.fetch(FetchDescriptor<AssistedWeekPlan>())) ?? []
+        // Un fallo de lectura se propaga: si no, un plan asistido anterior
+        // seguiría marcado como activo sin aviso.
+        let plans: [AssistedWeekPlan] = try PersistenceRead.fetchAllIfRegistered(
+            FetchDescriptor<AssistedWeekPlan>(),
+            in: context
+        )
         for plan in plans where plan.isActivePlan {
             plan.isActivePlan = false
         }

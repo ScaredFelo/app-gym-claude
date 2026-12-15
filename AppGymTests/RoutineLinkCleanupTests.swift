@@ -323,6 +323,7 @@ final class RoutineLinkCleanupTests: XCTestCase {
         XCTAssertEqual(try linkCount(for: session.id, in: container), 1)
     }
 
+    @MainActor
     func testB5CancellingAWorkoutKeepsTheSessionWhenRelationCleanupFails() throws {
         let container: ModelContainer = try makeContainer()
         let context: ModelContext = makeContext(container)
@@ -832,6 +833,7 @@ final class RoutineLinkCleanupTests: XCTestCase {
         XCTAssertEqual(try sessionCount(in: container), 2)
     }
 
+    @MainActor
     func testE7AFailedCancelKeepsTheWorkoutRunning() throws {
         let container: ModelContainer = try makeContainer()
         let context: ModelContext = makeContext(container)
@@ -860,7 +862,7 @@ final class RoutineLinkCleanupTests: XCTestCase {
         let cancelled: Bool = viewModel.cancelWorkout(
             modelContext: context,
             persist: { (context: ModelContext, _: String) -> Bool in
-                return failingSave(context)
+                return self.failingSave(context)
             }
         )
 

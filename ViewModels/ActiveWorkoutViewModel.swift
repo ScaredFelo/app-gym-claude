@@ -2306,11 +2306,4 @@ public final class ActiveWorkoutViewModel: ObservableObject {
         session.bpmSamples = sessionBPMSamples
         persistState()
     }
-
-    public func clearBPMHistory() {
-        bpmHistory.removeAll()
-        bpmFeed.clear()
-        sessionBPMTotal = 0
-        sessionBPMCount = 0
-    }
 }
