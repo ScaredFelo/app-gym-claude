@@ -113,7 +113,7 @@ final class PhysicalProgressReminderTests: XCTestCase {
 
     // MARK: - A. Valores predeterminados
 
-    func testDefaultPreferencesAreDisabledAt20:00() {
+    func testDefaultPreferencesAreDisabledAt2000() {
         let preferences: PhysicalProgressReminderPreferences = PhysicalProgressReminderPreferences.makeDefault(
             now: referenceNow,
             calendar: makeCalendar()
