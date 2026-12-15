@@ -637,7 +637,7 @@ enum RoutineService {
             id: exercise.id,
             name: exercise.name,
             aliases: [],
-            referenceKey: ExerciseDuplicateService.canonicalKey(for: exercise.name),
+            referenceKey: ExerciseAliasCatalog.canonicalKey(for: exercise.name),
             primaryMuscle: nil,
             secondaryMuscles: [],
             signature: VariantSignature(
@@ -657,7 +657,7 @@ enum RoutineService {
     private static func reference(for generated: GeneratedExercise) -> ExerciseReference {
         return ExerciseReference(
             uuid: nil,
-            referenceKey: ExerciseDuplicateService.canonicalKey(for: generated.name),
+            referenceKey: ExerciseAliasCatalog.canonicalKey(for: generated.name),
             name: generated.name,
             aliases: [],
             primaryMuscle: generated.primaryMuscles.first,

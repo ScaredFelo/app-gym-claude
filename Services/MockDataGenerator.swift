@@ -93,7 +93,7 @@ public final class MockDataGenerator {
             // Evita crear un duplicado cuando ya existe el mismo ejercicio con
             // otro nombre (por ejemplo, en inglés).
             var canonicalKeys: Set<String> = Set(existing.map { (exercise: Exercise) -> String in
-                return ExerciseDuplicateService.canonicalKey(for: exercise.name)
+                return ExerciseAliasCatalog.canonicalKey(for: exercise.name)
             })
 
             let legacyKey: String = normalize("Curl bayesiano")
@@ -112,7 +112,7 @@ public final class MockDataGenerator {
             }
 
             for definition in catalog where !names.contains(normalize(definition.name)) {
-                let definitionKey: String = ExerciseDuplicateService.canonicalKey(for: definition.name)
+                let definitionKey: String = ExerciseAliasCatalog.canonicalKey(for: definition.name)
                 guard !canonicalKeys.contains(definitionKey) else { continue }
 
                 let exercise: Exercise = makeExercise(from: definition)
@@ -142,12 +142,12 @@ public final class MockDataGenerator {
             let existing: [Exercise] = try context.fetch(descriptor)
 
             for definition in cardioAndIsometricCatalog {
-                let definitionKey: String = ExerciseDuplicateService.canonicalKey(for: definition.name)
+                let definitionKey: String = ExerciseAliasCatalog.canonicalKey(for: definition.name)
 
                 // Si el usuario ya tenía el ejercicio con otro nombre conocido,
                 // se adopta su unidad y rango en vez de crear un duplicado.
                 if let match: Exercise = existing.first(where: { (candidate: Exercise) -> Bool in
-                    return ExerciseDuplicateService.canonicalKey(for: candidate.name) == definitionKey
+                    return ExerciseAliasCatalog.canonicalKey(for: candidate.name) == definitionKey
                 }) {
                     applyCardioAndIsometricSettings(definition, to: match)
                     continue
@@ -335,9 +335,9 @@ public final class MockDataGenerator {
     /// Crea los ejercicios de la tabla que no estén todavía en la base.
     private static func ensureTableExercisesExist(context: ModelContext, exercises: inout [Exercise]) {
         for name in tableExerciseNames {
-            let key: String = ExerciseDuplicateService.canonicalKey(for: name)
+            let key: String = ExerciseAliasCatalog.canonicalKey(for: name)
             let alreadyExists: Bool = exercises.contains { (candidate: Exercise) -> Bool in
-                return ExerciseDuplicateService.canonicalKey(for: candidate.name) == key
+                return ExerciseAliasCatalog.canonicalKey(for: candidate.name) == key
             }
             guard !alreadyExists else { continue }
             guard let definition: CatalogExerciseDefinition = catalogDefinition(for: name) else { continue }
@@ -354,8 +354,8 @@ public final class MockDataGenerator {
         for name in tableExerciseNames {
             guard let definition: CatalogExerciseDefinition = catalogDefinition(for: name),
                   let exercise: Exercise = exercises.first(where: { (candidate: Exercise) -> Bool in
-                      return ExerciseDuplicateService.canonicalKey(for: candidate.name)
-                          == ExerciseDuplicateService.canonicalKey(for: name)
+                      return ExerciseAliasCatalog.canonicalKey(for: candidate.name)
+                          == ExerciseAliasCatalog.canonicalKey(for: name)
                   }) else { continue }
 
             if !exercise.hasCustomEquipment {
@@ -394,9 +394,9 @@ public final class MockDataGenerator {
             var entries: [RoutineExercise] = []
 
             for (order, entry) in definition.entries.enumerated() {
-                let entryKey: String = ExerciseDuplicateService.canonicalKey(for: entry.exerciseName)
+                let entryKey: String = ExerciseAliasCatalog.canonicalKey(for: entry.exerciseName)
                 guard let exercise: Exercise = exercises.first(where: { (candidate: Exercise) -> Bool in
-                    return ExerciseDuplicateService.canonicalKey(for: candidate.name) == entryKey
+                    return ExerciseAliasCatalog.canonicalKey(for: candidate.name) == entryKey
                 }) else { continue }
 
                 if let position: Int = pending.firstIndex(where: { (candidate: RoutineExercise) -> Bool in
@@ -449,9 +449,9 @@ public final class MockDataGenerator {
     }
 
     private static func catalogDefinition(for name: String) -> CatalogExerciseDefinition? {
-        let key: String = ExerciseDuplicateService.canonicalKey(for: name)
+        let key: String = ExerciseAliasCatalog.canonicalKey(for: name)
         return catalog.first { (definition: CatalogExerciseDefinition) -> Bool in
-            return ExerciseDuplicateService.canonicalKey(for: definition.name) == key
+            return ExerciseAliasCatalog.canonicalKey(for: definition.name) == key
         }
     }
 
