@@ -53,9 +53,9 @@ Views/Modifiers/              modificadores (big picture, teclado)
 Theme/                        paleta, tipografía y componentes del HUD "Endfield"
 Widgets/                      Live Activity y widget de racha
 Resources/                    ExerciseCatalog.json (catálogo empaquetado)
-AppGymTests/                  XCTest (834 pruebas esperadas)
+AppGymTests/                  XCTest (1.203 funciones de test; no se ejecutan en CI)
 project.yml                   definición XcodeGen
-.github/workflows/build.yml   build Release + IPA + XCTest + puerta de calidad
+.github/workflows/build.yml   build Release + IPA sin firmar (sin XCTest)
 ```
 
 Archivos de datos en la raíz: `Catálogo de Rutinas y Ejercicios Gym - Modificado.xlsx` y `logica_rutines_gym_complet.xlsx` (origen del catálogo y de la matriz de splits; la app consume los JSON ya generados en `Resources/`).
@@ -108,7 +108,7 @@ Definidos en `App.swift`:
 
 `AppGymApp.runLaunchTasksOnce(container:)`, en orden:
 
-1. `MockDataGenerator.seedIfNeeded` — siembra catálogo + 5 rutinas personales.
+1. `MockDataGenerator.seedIfNeeded` — siembra solo el catálogo de ejercicios en una base vacía. Las 5 rutinas personales **ya no se siembran** en una instalación nueva (el usuario elige su organización en el onboarding); sus definiciones se conservan en el código y solo se usan para sincronizar bases antiguas en `applyRoutineTableUpdateIfNeeded`.
 2. Persistir lo pendiente del sembrado (si no se puede guardar, no se migra).
 3. `ExerciseKnowledgeService.runCatalogMigrationsIfNeeded` — migración de procedencia → v1 (grupos/rangos) → v2 (solo si v1 quedó persistida).
 4. `ExerciseKnowledgeService.alignStrapsWithKnowledgeIfNeeded`.
@@ -268,7 +268,7 @@ Las operaciones síncronas usan `tryAcquire` y fallan de inmediato con `operatio
 
 La copia automática mantiene el lease mientras obtiene los registros, lee todos los bytes, valida, serializa, escribe y vuelve a verificar el JSON v3. La restauración lo mantiene desde la copia automática hasta la preparación, el guardado y la limpieza posterior. El coordinador no transporta `ModelContext` ni entidades entre actores.
 
-La suite declarada de 02.4.3 es 1.014 pruebas (180 de Evolución Física); el workflow conserva `EXPECTED_TESTS = 834` hasta autorización expresa.
+La suite declarada de 02.4.3 era 1.014 pruebas (180 de Evolución Física). El workflow actual no ejecuta XCTest (ver §16).
 
 Las pruebas de concurrencia esperan señales internas de encolado o concesión. No usan `sleep` ni `Task.yield` como sincronización; esos observadores son instrumentación interna y no forman parte de la API de producción.
 
@@ -571,7 +571,7 @@ Modos de organización (`RoutineOrganizationMode`) y constructor asistido de 7 d
 
 ### 16.1 XCTest
 
-- Target `AppGymTests` (**834 pruebas esperadas**, 0 fallos, 0 omitidos). `EXPECTED_TESTS` en `.github/workflows/build.yml` debe permanecer en 834 salvo autorización expresa.
+- Target `AppGymTests`: 1.203 funciones `test…` (recuento estático a commit `5f7f81a`, sin ejecutar). **El workflow no compila ni ejecuta este target**, así que su estado es desconocido. El gate histórico era 834 pruebas, 0 fallos, 0 omitidos; si se reactiva XCTest, el recuento esperado se fija con autorización expresa.
 - Es un `bundle.unit-test` hosted por la app: Xcode inyecta el bundle en el proceso de `AppGym`. Por eso `TestEnvironment.isTestHost` desactiva tareas de arranque y el contenedor de la app se abre en memoria.
 - Cada prueba crea su propio contenedor (`makeContainer(storeURL:)` en memoria o en un directorio temporal) y llama explícitamente al sembrado que necesita.
 - Archivos por área: `MigrationProtectionTests`, `MuscleProvenanceRobustnessTests`, `ExerciseDuplicateMergeSafetyTests`, `ExerciseDuplicateProvenanceTests`, `ExerciseSettingsIsolationTests`, `ExerciseEditorProvenanceTests`, `RoutineExerciseReferenceMergeTests`, `RoutinePreviewTests`, `RoutineSessionLinkTests`, `RoutineLinkCleanupTests`, `ProgressWorkoutHistoryTests`, `ProgressMuscleMapTests`, `ProgressHistoryFallbackTests`, `ProgressIdentityIntegrityTests`, `WeeklyMuscleVolumeTests`, `GhostHistoryTests`, `RoutineFolderTests`, `RoutineImportTests`, `RoutinePersistenceTests`, `RoutineShareTests`, `SplitExpressionParserTests`, `SplitMatrixTests`, `SplitShareImportTests`, `SplitShareSelectionTests`, `VariantAndExerciseTests`, `AnalysisTests`.
@@ -583,7 +583,7 @@ Cuando falla XCTest: leer el resultado completo de GitHub Actions, `test.log` y 
 
 ### 16.3 GitHub Actions (`build.yml`)
 
-Un solo job en `macos-15`: XcodeGen → build Release sin firma → IPA → artefacto → preparar simulador → XCTest con diagnóstico → `.xcresult` + `test.log` → verificación del recuento (`EXPECTED_TESTS: "834"`) → estado. Timeout 60 min.
+Un solo job en `macos-15`, que se lanza con push a `main` o manualmente (`workflow_dispatch`): liberar espacio → XcodeGen → mostrar versiones de Xcode/Swift → build Release sin firma (`build.log` como artefacto) → IPA → artefacto `AppGym-Unsigned-IPA`. Timeout 45 min. **No hay pasos de simulador ni de XCTest** (se retiraron porque el simulador de los runners no arrancaba de forma fiable); la versión anterior del workflow se guarda fuera del repo en `AppGym_Revision_Archive/Post_Claude/2026-12-15_build_ipa/`.
 
 **Guardarraíl:** no ejecutar `git push`, `gh workflow run` ni ningún comando que dispare CI/CD sin petición explícita del usuario en el mensaje actual. Editar, compilar y testear en local sí está permitido (y en este entorno Windows no hay Xcode: hay que declararlo).
 
@@ -664,7 +664,7 @@ Qué NO debe pasar: <invariantes>
 | Archivo | Responsabilidad |
 |---|---|
 | `PersistenceService` | Guardado con error visible, borrado seguro de ejercicios y sesiones, limpieza de sesiones sin cerrar |
-| `MockDataGenerator` | Sembrado del catálogo, 5 rutinas personales, migraciones de datos del catálogo |
+| `MockDataGenerator` | Sembrado del catálogo (no es código de pruebas pese al nombre), definiciones de las 5 rutinas personales para bases antiguas, migraciones de datos del catálogo |
 | `ExerciseKnowledgeService` | Perfil biomecánico, migraciones de catálogo, reconciliación de listas musculares |
 | `ExerciseCatalogStore` | Carga del JSON del catálogo y variantes |
 | `ExerciseRules` | Orden y selección de ejercicios |
