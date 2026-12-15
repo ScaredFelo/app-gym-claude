@@ -5,7 +5,8 @@ import SwiftData
 @testable import AppGym
 
 /// Regresiones de PROMPT 12: la apertura normal de AppGym no fusiona,
-/// renombra ni elimina ejercicios mediante `ExerciseDuplicateService`.
+/// renombra ni elimina ejercicios. El servicio de fusión de duplicados se ha
+/// retirado del código; estas pruebas siguen fijando el arranque.
 ///
 /// Cada prueba ejecuta la secuencia real de arranque (`LaunchTasks.run`) sobre
 /// un contenedor propio en memoria. Las claves de `UserDefaults.standard` que
@@ -29,7 +30,8 @@ final class AutomaticMergeRemovalTests: XCTestCase {
         MockDataGenerator.routineTableUpdateFlagKey,
         MockDataGenerator.catalogEquipmentAlignmentFlagKey,
         MockDataGenerator.legacyRoutineSourceFlagKey,
-        ExerciseDuplicateService.mergeFlagKey
+        // Bandera histórica de la fusión de duplicados (servicio retirado).
+        "didMergeDuplicateExercises_v2"
     ]
 
     private var savedValues: [String: Any] = [:]
@@ -123,20 +125,6 @@ final class AutomaticMergeRemovalTests: XCTestCase {
 
     // MARK: - T-01
 
-    /// La secuencia de arranque no invoca `mergeIfNeeded`: si lo hiciera, la
-    /// bandera histórica quedaría marcada aunque no hubiera nada que fusionar.
-    func testT01LaunchDoesNotRunTheMerge() throws {
-        let container: ModelContainer = try makeContainer()
-        _ = try seedDuplicateScenario(in: container)
-
-        LaunchTasks.run(container: container)
-
-        XCTAssertNil(
-            UserDefaults.standard.object(forKey: ExerciseDuplicateService.mergeFlagKey),
-            "El arranque no puede ejecutar ExerciseDuplicateService.mergeIfNeeded"
-        )
-    }
-
     // MARK: - T-02
 
     /// Dos ejercicios con UUID distintos y el mismo movimiento siguen
@@ -194,26 +182,6 @@ final class AutomaticMergeRemovalTests: XCTestCase {
     }
 
     // MARK: - T-04
-
-    /// La bandera histórica no provoca la ejecución automática: con el valor
-    /// ya guardado, el arranque no fusiona los duplicados.
-    func testT04HistoricalFlagDoesNotGovernLaunch() throws {
-        UserDefaults.standard.set(true, forKey: ExerciseDuplicateService.mergeFlagKey)
-
-        let container: ModelContainer = try makeContainer()
-        let ids: (keeperID: UUID, duplicateID: UUID) = try seedDuplicateScenario(in: container)
-
-        LaunchTasks.run(container: container)
-
-        let context: ModelContext = makeContext(container)
-        let exercises: [Exercise] = try context.fetch(FetchDescriptor<Exercise>())
-        XCTAssertTrue(exercises.contains { $0.id == ids.keeperID })
-        XCTAssertTrue(exercises.contains { $0.id == ids.duplicateID })
-        XCTAssertTrue(
-            UserDefaults.standard.bool(forKey: ExerciseDuplicateService.mergeFlagKey),
-            "La bandera conservada no puede cambiar de valor"
-        )
-    }
 
     // MARK: - T-06
 

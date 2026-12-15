@@ -575,8 +575,8 @@ struct AppGymApp: App {
 /// Secuencia de mantenimiento del arranque, en orden.
 ///
 /// Vive fuera de `AppGymApp` para que las pruebas puedan ejecutarla sobre un
-/// contenedor propio. No invoca `ExerciseDuplicateService`: la fusión de
-/// ejercicios ya no forma parte de la apertura normal de la app.
+/// contenedor propio. No fusiona ejercicios duplicados: el servicio de
+/// fusión se ha retirado del código.
 @MainActor
 enum LaunchTasks {
 

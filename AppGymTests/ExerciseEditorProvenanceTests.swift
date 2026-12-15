@@ -629,46 +629,6 @@ final class ExerciseEditorProvenanceTests: XCTestCase {
         XCTAssertEqual(resolved.primaryMuscles, [.lats])
     }
 
-    func testG22MergingExercisesKeepsTheDestinationProvenance() throws {
-        let container: ModelContainer = try makeContainer()
-        let directory: URL = try makeTemporaryDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
-
-        let keeper: Exercise = makeExercise(
-            name: "Press banca",
-            primary: [.chest],
-            secondary: [.triceps],
-            catalogPrimary: "Pecho",
-            catalogSecondary: "Hombro anterior / lateral, Tríceps"
-        )
-        let duplicate: Exercise = makeExercise(
-            name: "Bench press",
-            primary: [.chest],
-            secondary: [.shoulder, .triceps],
-            catalogPrimary: "Pecho",
-            catalogSecondary: "Hombro anterior / lateral, Tríceps"
-        )
-        let keeperID: UUID = keeper.id
-        try seed(
-            keeper,
-            flags: MuscleClassificationProvenance(hasCustomPrimary: true),
-            in: container
-        )
-        try seed(duplicate, in: container)
-
-        let report: ExerciseDuplicateService.DuplicateMergeReport = ExerciseDuplicateService.mergeIfNeeded(
-            container: container,
-            defaults: makeDefaults(),
-            backupDirectory: directory
-        )
-
-        XCTAssertNil(report.failure)
-        XCTAssertEqual(try makeContext(container).fetchCount(FetchDescriptor<Exercise>()), 1)
-        // El destino conserva su identidad y su clasificación personalizada.
-        XCTAssertEqual(try stored(keeperID, in: container).primaryMuscles, [.chest])
-        XCTAssertTrue(try storedFlags(for: keeperID, in: container).hasCustomPrimary)
-    }
-
     func testG23RestoringABackupKeepsMuscleProvenance() throws {
         let sourceContainer: ModelContainer = try makeContainer()
         let source: ModelContext = makeContext(sourceContainer)
