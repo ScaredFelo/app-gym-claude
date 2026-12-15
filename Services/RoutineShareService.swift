@@ -25,6 +25,13 @@ struct RoutineShareExercise: Codable, Equatable {
     var targetWeight: Double
     var notes: String
     var sortOrder: Int
+    /// UUID del ejercicio en la biblioteca del emisor.
+    ///
+    /// Opcional para seguir leyendo archivos antiguos, que no lo incluyen. Al
+    /// importar, si coincide con un ejercicio local se reutiliza ese ejercicio
+    /// en lugar de crear un duplicado. No es un dato personal: solo identifica
+    /// el ejercicio.
+    var exerciseID: UUID? = nil
 }
 
 /// Rutina compartida: nombre, procedencia y ejercicios configurados.
@@ -133,7 +140,8 @@ enum RoutineShareService {
                     restSeconds: link.restSeconds,
                     targetWeight: link.defaultWeight,
                     notes: link.notes,
-                    sortOrder: link.sortOrder
+                    sortOrder: link.sortOrder,
+                    exerciseID: exercise?.id
                 )
             }
 

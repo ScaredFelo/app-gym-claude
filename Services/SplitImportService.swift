@@ -58,10 +58,20 @@ enum SplitImportError: LocalizedError, Equatable {
 struct SplitImportRequest: Identifiable, Equatable {
     let id: UUID
     let payload: RoutineSplitPayload
+    /// `false` cuando el archivo llega desde Ajustes → Compartir rutina →
+    /// Importar. Ahí solo se ofrece crear una carpeta nueva: sustituir la
+    /// organización completa es cosa de Ajustes → Organización del
+    /// entrenamiento, no de compartir.
+    let allowsOrganizationReplacement: Bool
 
-    init(id: UUID = UUID(), payload: RoutineSplitPayload) {
+    init(
+        id: UUID = UUID(),
+        payload: RoutineSplitPayload,
+        allowsOrganizationReplacement: Bool = true
+    ) {
         self.id = id
         self.payload = payload
+        self.allowsOrganizationReplacement = allowsOrganizationReplacement
     }
 
     var splitName: String {
