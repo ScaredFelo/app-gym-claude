@@ -117,7 +117,7 @@ public enum MuscleProvenanceSnapshot: Equatable {
     /// decidir como si no hubiera personalización.
     public func flags(for exerciseID: UUID) -> MuscleClassificationProvenance? {
         guard case .loaded(let byExercise) = self else { return nil }
-        return byExercise[exerciseID] ?? .none
+        return byExercise[exerciseID] ?? MuscleClassificationProvenance.none
     }
 
     /// Mapa completo de marcas, o `nil` mientras no haya una consulta correcta.
