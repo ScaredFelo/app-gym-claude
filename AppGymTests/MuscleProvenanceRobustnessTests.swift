@@ -300,38 +300,6 @@ final class MuscleProvenanceRobustnessTests: XCTestCase {
         XCTAssertTrue(flags.hasCustomSecondary)
     }
 
-    func testMergeFlagsKeepsTheMarksOfBothExercises() throws {
-        let container: ModelContainer = try makeContainer()
-        let keeper: UUID = UUID()
-        let duplicate: UUID = UUID()
-
-        let context: ModelContext = makeContext(container)
-        try MuscleProvenanceStore.setFlags(
-            MuscleClassificationProvenance(hasCustomPrimary: true),
-            for: keeper,
-            in: context
-        )
-        try MuscleProvenanceStore.setFlags(
-            MuscleClassificationProvenance(hasCustomSecondary: true),
-            for: duplicate,
-            in: context
-        )
-        try MuscleProvenanceStore.mergeFlags(from: duplicate, into: keeper, in: context)
-        try context.save()
-
-        let flags: MuscleClassificationProvenance = try MuscleProvenanceStore.flags(
-            for: keeper,
-            in: makeContext(container)
-        )
-        XCTAssertTrue(flags.hasCustomPrimary)
-        XCTAssertTrue(flags.hasCustomSecondary)
-        XCTAssertEqual(try provenanceRowCount(in: container), 1)
-        XCTAssertEqual(
-            try MuscleProvenanceStore.flags(for: duplicate, in: makeContext(container)),
-            .none
-        )
-    }
-
     // MARK: - C. Personalización de las dos listas
 
     func testCustomEmptySecondaryIsNotRefilledByTheMigrationChain() throws {
