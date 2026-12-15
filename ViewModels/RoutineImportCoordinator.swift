@@ -22,20 +22,20 @@ struct RoutineImportNotice: Identifiable, Equatable {
         self.message = message
     }
 
-    static func success(routineName: String) -> RoutineImportNotice {
+    static func success(routineName: String, folderName: String) -> RoutineImportNotice {
         return RoutineImportNotice(
             kind: .success,
             title: "Rutina importada correctamente",
-            message: "La rutina «\(routineName)» está en la lista principal, sin carpeta."
+            message: "La rutina «\(routineName)» está en la carpeta «\(folderName)» de la pestaña Rutinas."
         )
     }
 
-    static func splitSuccess(routineCount: Int) -> RoutineImportNotice {
+    static func splitSuccess(routineCount: Int, folderName: String) -> RoutineImportNotice {
         let noun: String = routineCount == 1 ? "rutina" : "rutinas"
         return RoutineImportNotice(
             kind: .success,
             title: "Split importado correctamente",
-            message: "Se han añadido \(routineCount) \(noun)."
+            message: "Se han añadido \(routineCount) \(noun) en la carpeta «\(folderName)»."
         )
     }
 
@@ -48,11 +48,26 @@ struct RoutineImportNotice: Identifiable, Equatable {
     }
 }
 
+// MARK: - Origen del archivo
+
+/// De dónde llega el archivo que se va a importar.
+enum RoutineImportOrigin: Equatable {
+    /// «Abrir con AppGym» desde otra app (Archivos, WhatsApp, AirDrop…).
+    case externalApp
+    /// Ajustes → Compartir rutina → Importar rutina o split. Desde aquí no se
+    /// ofrece sustituir la organización: eso es de Organización del
+    /// entrenamiento.
+    case settings
+}
+
 // MARK: - Coordinador
 
-/// Orquesta la recepción de archivos abiertos desde otras aplicaciones:
-/// `.appgymroutine` (rutina individual) y `.appgymsplit` (split completo).
+/// Orquesta la recepción de archivos abiertos desde otras aplicaciones o
+/// elegidos en Ajustes: `.appgymroutine` (rutina individual), `.appgymsplit`
+/// (split completo) y `.json` con cualquiera de los dos contenidos.
 ///
+/// - Las rutinas individuales se guardan en la carpeta «Importaciones»; cada
+///   split crea su propia carpeta.
 /// - Valida cada archivo antes de mostrar nada.
 /// - Mantiene una única confirmación pendiente y encola el resto, de modo que
 ///   varios archivos consecutivos no mezclan sus diálogos.
@@ -68,8 +83,9 @@ final class RoutineImportCoordinator: ObservableObject {
 
     private enum IncomingFile {
         case routine(URL)
-        case split(URL)
-        case unsupported
+        case split(URL, RoutineImportOrigin)
+        case sharedJSON(URL, RoutineImportOrigin)
+        case unsupported(RoutineImportOrigin)
     }
 
     /// Rutina validada pendiente de confirmación.
@@ -116,9 +132,14 @@ final class RoutineImportCoordinator: ObservableObject {
 
     // MARK: - Recepción
 
-    /// Punto de entrada para `onOpenURL`. Distingue rutina y split por el tipo
-    /// de archivo; cualquier otra cosa se rechaza con un aviso.
-    func receive(_ url: URL, now: Date = Date()) {
+    /// Punto de entrada para `onOpenURL` y para el selector de Ajustes.
+    /// Distingue rutina y split por la extensión; un `.json` se reconoce por su
+    /// contenido. Cualquier otra cosa se rechaza con un aviso.
+    func receive(
+        _ url: URL,
+        origin: RoutineImportOrigin = .externalApp,
+        now: Date = Date()
+    ) {
         let key: String = url.standardizedFileURL.path
 
         if let delivered: Date = lastDelivered[key],
@@ -131,17 +152,16 @@ final class RoutineImportCoordinator: ObservableObject {
         if RoutineImportService.isRoutineFile(url) {
             file = .routine(url)
         } else if SplitImportService.isSplitFile(url) {
-            file = .split(url)
+            file = .split(url, origin)
+        } else if SharedFileImportService.isJSONFile(url) {
+            file = .sharedJSON(url, origin)
         } else {
             // Se encola como rechazo para no pisar el aviso de la importación
             // que ya está en curso.
             if isBusy {
-                queue.append(.unsupported)
+                queue.append(.unsupported(origin))
             } else {
-                notice = RoutineImportNotice.failure(
-                    message: RoutineImportError.unsupportedFileType.errorDescription
-                        ?? "El archivo no es válido."
-                )
+                notice = Self.unsupportedNotice(for: origin)
             }
             return
         }
@@ -160,17 +180,48 @@ final class RoutineImportCoordinator: ObservableObject {
                 return .routine(try RoutineImportService.makeRequest(fromFileAt: url))
             }
 
-        case .split(let url):
+        case .split(let url, let origin):
             startLoading {
-                return .split(try SplitImportService.makeRequest(fromFileAt: url))
+                let request: SplitImportRequest = try SplitImportService.makeRequest(fromFileAt: url)
+                return .split(
+                    SplitImportRequest(
+                        id: request.id,
+                        payload: request.payload,
+                        allowsOrganizationReplacement: origin == .externalApp
+                    )
+                )
             }
 
-        case .unsupported:
-            notice = RoutineImportNotice.failure(
-                message: RoutineImportError.unsupportedFileType.errorDescription
-                    ?? "El archivo no es válido."
-            )
+        case .sharedJSON(let url, let origin):
+            startLoading {
+                let content: SharedFileImportContent = try SharedFileImportService.makeRequest(
+                    fromJSONFileAt: url,
+                    allowsOrganizationReplacement: origin == .externalApp
+                )
+                switch content {
+                case .routine(let request):
+                    return .routine(request)
+                case .split(let request):
+                    return .split(request)
+                }
+            }
+
+        case .unsupported(let origin):
+            notice = Self.unsupportedNotice(for: origin)
         }
+    }
+
+    private static func unsupportedNotice(for origin: RoutineImportOrigin) -> RoutineImportNotice {
+        let error: any LocalizedError
+        switch origin {
+        case .externalApp:
+            error = RoutineImportError.unsupportedFileType
+        case .settings:
+            error = SharedFileImportError.unsupportedFileType
+        }
+        return RoutineImportNotice.failure(
+            message: error.errorDescription ?? "El archivo no es válido."
+        )
     }
 
     /// Resultado ya validado de una carga, para publicarlo en el hilo
@@ -281,16 +332,29 @@ final class RoutineImportCoordinator: ObservableObject {
 
     // MARK: - Rutina individual
 
-    /// «Sí»: importa la rutina y deja la app en la pestaña Rutinas.
+    /// «Sí»: importa la rutina en la carpeta «Importaciones» y deja la app en
+    /// la pestaña Rutinas con esa carpeta abierta.
     func confirm(in context: ModelContext) {
         guard let request: RoutineImportRequest = pendingRequest else { return }
         pendingRequest = nil
         isSheetClosing = true
 
+        let folderName: String = RoutineImportService.importsFolderName
+
         do {
-            let routine: Routine = try RoutineImportService.importRoutine(request, into: context)
+            let routine: Routine = try RoutineImportService.importRoutine(
+                request,
+                into: context,
+                folderName: folderName
+            )
+            let folders: [RoutineFolder] = (try? context.fetch(FetchDescriptor<RoutineFolder>())) ?? []
+            let folder: RoutineFolder? = RoutineFolderService.folder(containing: routine, from: folders)
+            folderToReveal = folder?.id
             revealRoutines = true
-            noticeAfterDismiss = RoutineImportNotice.success(routineName: routine.name)
+            noticeAfterDismiss = RoutineImportNotice.success(
+                routineName: routine.name,
+                folderName: folder?.name ?? folderName
+            )
         } catch {
             noticeAfterDismiss = RoutineImportNotice.failure(
                 message: (error as? LocalizedError)?.errorDescription
@@ -307,8 +371,10 @@ final class RoutineImportCoordinator: ObservableObject {
     }
 
     /// Opción B: archiva la organización activa y deja el split como nueva
-    /// organización. No borra rutinas ni historial.
+    /// organización. No borra rutinas ni historial. Solo para archivos abiertos
+    /// desde otra app: desde Ajustes nunca se sustituye la organización.
     func replaceOrganizationWithSplit(in context: ModelContext) {
+        guard pendingSplit?.allowsOrganizationReplacement == true else { return }
         performSplitImport(mode: .replaceOrganization, in: context)
     }
 
@@ -325,7 +391,10 @@ final class RoutineImportCoordinator: ObservableObject {
             )
             folderToReveal = result.folderID
             revealRoutines = true
-            noticeAfterDismiss = RoutineImportNotice.splitSuccess(routineCount: result.routineCount)
+            noticeAfterDismiss = RoutineImportNotice.splitSuccess(
+                routineCount: result.routineCount,
+                folderName: result.folderName
+            )
         } catch {
             noticeAfterDismiss = RoutineImportNotice.failure(
                 message: (error as? LocalizedError)?.errorDescription

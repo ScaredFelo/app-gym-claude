@@ -21,6 +21,16 @@ struct SplitImportFlowView: View {
     @State private var phase: Phase = .confirmation
     @State private var folderName: String = SplitImportService.defaultFolderName
 
+    /// Nombre propuesto para la carpeta: el del propio split (p. ej. «PPL/UL»),
+    /// recortado al máximo permitido. Si el split no tuviera nombre útil se usa
+    /// el genérico. Si ya existe una carpeta igual, la importación añade un
+    /// número al final.
+    private var defaultFolderName: String {
+        let name: String = request.splitName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return SplitImportService.defaultFolderName }
+        return String(name.prefix(SplitImportService.maxNameLength))
+    }
+
     var body: some View {
         ZStack {
             EndfieldPalette.bgPrimary.ignoresSafeArea()
@@ -115,7 +125,13 @@ struct SplitImportFlowView: View {
 
                 Button {
                     withAnimation(.easeInOut(duration: 0.2)) {
-                        phase = .options
+                        if request.allowsOrganizationReplacement {
+                            phase = .options
+                        } else {
+                            // Desde Ajustes solo se crea una carpeta nueva.
+                            folderName = defaultFolderName
+                            phase = .folderName
+                        }
                     }
                 } label: {
                     Text("SÍ")
@@ -137,7 +153,7 @@ struct SplitImportFlowView: View {
                 tint: EndfieldPalette.accentYellow,
                 isPrimary: true
             ) {
-                folderName = SplitImportService.defaultFolderName
+                folderName = defaultFolderName
                 withAnimation(.easeInOut(duration: 0.2)) {
                     phase = .folderName
                 }
@@ -214,7 +230,7 @@ struct SplitImportFlowView: View {
             HStack(spacing: 8.0) {
                 Button {
                     withAnimation(.easeInOut(duration: 0.2)) {
-                        phase = .options
+                        phase = request.allowsOrganizationReplacement ? .options : .confirmation
                     }
                 } label: {
                     Text("VOLVER")

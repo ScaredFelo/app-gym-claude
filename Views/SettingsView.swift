@@ -49,6 +49,23 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     }
 }
 
+/// Uso del único selector de archivos de Ajustes.
+enum SettingsFileImportPurpose: Equatable {
+    /// Copias de seguridad → Importar (sobrescribe los datos tras revisión).
+    case backup
+    /// Compartir rutina → Importar rutina o split (añade, nunca sobrescribe).
+    case sharedRoutineOrSplit
+
+    var allowedContentTypes: [UTType] {
+        switch self {
+        case .backup:
+            return [.json]
+        case .sharedRoutineOrSplit:
+            return SharedFileImportService.allowedContentTypes
+        }
+    }
+}
+
 /// Estado del acordeón de Ajustes: como mucho un apartado abierto.
 /// `nil` deja todos cerrados.
 struct SettingsAccordionState: Equatable {
@@ -158,6 +175,10 @@ struct SettingsView: View {
     @State private var showFileExporter: Bool = false
     @State private var showImportWarningAlert: Bool = false
     @State private var showFileImporter: Bool = false
+    /// Para qué se abre el selector de archivos. Hay un único `.fileImporter`
+    /// en la pantalla: dos selectores en la misma jerarquía de SwiftUI pueden
+    /// anularse entre sí y dejar de abrirse.
+    @State private var fileImportPurpose: SettingsFileImportPurpose = .backup
     @State private var showBackupResultAlert: Bool = false
     @State private var backupResultMessage: String = ""
     @State private var backupDocument: WorkoutBackupDocument?
@@ -269,9 +290,14 @@ struct SettingsView: View {
         )
         .fileImporter(
             isPresented: $showFileImporter,
-            allowedContentTypes: [.json],
+            allowedContentTypes: fileImportPurpose.allowedContentTypes,
             onCompletion: { (result: Result<URL, Error>) in
-                handleImportResult(result)
+                switch fileImportPurpose {
+                case .backup:
+                    handleImportResult(result)
+                case .sharedRoutineOrSplit:
+                    handleSharedFileImportResult(result)
+                }
             }
         )
         .sheet(item: $reviewPlan) { (plan: BackupImportPlan) in
@@ -302,6 +328,7 @@ struct SettingsView: View {
             }
 
             Button("Continuar e importar", role: .destructive) {
+                fileImportPurpose = .backup
                 showFileImporter = true
             }
         } message: {
@@ -416,6 +443,26 @@ struct SettingsView: View {
                 .buttonStyle(EndfieldSecondaryButtonStyle(tint: EndfieldPalette.accentCyan))
 
                 Text("Comparte una carpeta completa con todas sus rutinas activas como archivo .appgymsplit, en el mismo orden. No incluye historial ni modifica la carpeta original.")
+                    .font(EndfieldFont.mono(9.0))
+                    .foregroundStyle(EndfieldPalette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Button {
+                    fileImportPurpose = .sharedRoutineOrSplit
+                    showFileImporter = true
+                } label: {
+                    HStack(spacing: 7.0) {
+                        Image(systemName: "square.and.arrow.down.on.square")
+                            .font(EndfieldFont.mono(11.0, weight: .bold))
+
+                        Text("IMPORTAR RUTINA O SPLIT")
+                            .font(EndfieldFont.mono(11.0, weight: .bold))
+                            .tracking(1.0)
+                    }
+                }
+                .buttonStyle(EndfieldSecondaryButtonStyle(tint: EndfieldPalette.accentYellow))
+
+                Text("Elige un archivo .json, .appgymroutine o .appgymsplit. Una rutina se guarda en la carpeta «Importaciones» de la pestaña Rutinas; un split crea su propia carpeta. Nunca se sobrescriben tus rutinas ni tu historial.")
                     .font(EndfieldFont.mono(9.0))
                     .foregroundStyle(EndfieldPalette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1075,6 +1122,24 @@ struct SettingsView: View {
             presentBackupResult(message: message)
         case .failure(let error):
             presentBackupResult(message: error.localizedDescription)
+        }
+    }
+
+    /// Ajustes → Compartir rutina → Importar: el archivo pasa al mismo
+    /// coordinador que «Abrir con AppGym», que lo valida, pide confirmación y
+    /// lleva a la pestaña Rutinas. Aquí no se escribe nada.
+    private func handleSharedFileImportResult(_ result: Result<URL, Error>) {
+        let coordinator: RoutineImportCoordinator = RoutineImportCoordinator.shared
+
+        switch result {
+        case .success(let url):
+            coordinator.receive(url, origin: .settings)
+        case .failure:
+            guard coordinator.notice == nil else { return }
+            coordinator.notice = RoutineImportNotice.failure(
+                message: SharedFileImportError.unreadableFile.errorDescription
+                    ?? "No se ha podido leer el archivo elegido."
+            )
         }
     }
 

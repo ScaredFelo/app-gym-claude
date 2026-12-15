@@ -144,6 +144,11 @@ enum RoutineImportService {
     static let maxRestSeconds: Int = 1_800
     static let maxWeightKg: Double = 1_000.0
 
+    /// Carpeta de la pestaña Rutinas donde quedan las rutinas individuales
+    /// importadas. Se reutiliza si ya existe (sin distinguir mayúsculas ni
+    /// acentos) y se crea si no.
+    static let importsFolderName: String = "Importaciones"
+
     /// Tipo del documento, para `onOpenURL` y para la hoja de compartir.
     static var documentType: UTType {
         return UTType(exportedAs: typeIdentifier, conformingTo: .json)
@@ -357,15 +362,19 @@ enum RoutineImportService {
     /// Crea la rutina en la biblioteca del receptor de forma atómica.
     ///
     /// - Identidad nueva: el UUID del emisor nunca se reutiliza.
-    /// - Sin carpeta: no se escribe en ninguna `RoutineFolder`.
-    /// - Los ejercicios se reutilizan solo cuando la equivalencia es
-    ///   inequívoca (mismo nombre normalizado, mismo músculo y mismo
-    ///   equipamiento); en cualquier otro caso se crea uno independiente.
+    /// - Carpeta: con `folderName == nil` no se escribe en ninguna
+    ///   `RoutineFolder`. Con un nombre, la rutina se guarda dentro de esa
+    ///   carpeta (reutilizada o creada) en la misma transacción.
+    /// - Los ejercicios se reutilizan primero por UUID y, si no, solo cuando la
+    ///   equivalencia por nombre es inequívoca (mismo nombre normalizado,
+    ///   mismo músculo y mismo equipamiento); en cualquier otro caso se crea
+    ///   uno independiente.
     /// - `simulatePersistenceFailure` solo existe para comprobar el `rollback`
     ///   en las pruebas: fuerza un error después de insertar la rutina.
     static func importRoutine(
         _ request: RoutineImportRequest,
         into context: ModelContext,
+        folderName: String? = nil,
         simulatePersistenceFailure: Bool = false
     ) throws -> Routine {
         let payload: RoutineSharePayload = request.payload
@@ -389,6 +398,10 @@ enum RoutineImportService {
                 exercises: &knownExercises
             )
 
+            if let folderName {
+                try place(routine, inFolderNamed: folderName, context: context)
+            }
+
             if simulatePersistenceFailure {
                 throw RoutineImportError.importFailed
             }
@@ -404,6 +417,54 @@ enum RoutineImportService {
                 throw importError
             }
             throw RoutineImportError.importFailed
+        }
+    }
+
+    /// Coloca la rutina recién insertada al final de la carpeta indicada, sin
+    /// guardar. Si no existe ninguna carpeta con ese nombre (sin distinguir
+    /// mayúsculas ni acentos) se crea al final de la lista de carpetas. Una
+    /// rutina solo puede estar en una carpeta: la recién creada no está en
+    /// ninguna, así que no hay que retirarla de otras.
+    private static func place(
+        _ routine: Routine,
+        inFolderNamed name: String,
+        context: ModelContext
+    ) throws {
+        let trimmed: String = RoutineFolderService.normalizedName(name)
+        guard !trimmed.isEmpty else { throw RoutineImportError.importFailed }
+
+        let folders: [RoutineFolder] = (try? context.fetch(FetchDescriptor<RoutineFolder>())) ?? []
+        let folder: RoutineFolder
+
+        if let existing: RoutineFolder = existingFolder(named: trimmed, in: folders) {
+            folder = existing
+        } else {
+            folder = RoutineFolder(
+                name: trimmed,
+                sortOrder: (folders.map(\.sortOrder).max() ?? -1) + 1
+            )
+            context.insert(folder)
+        }
+
+        let allRoutines: [Routine] = (try? context.fetch(FetchDescriptor<Routine>())) ?? []
+        let siblings: [Routine] = RoutineFolderService.routines(in: folder, from: allRoutines)
+            .filter { $0.id != routine.id }
+        routine.sortOrder = (siblings.map(\.sortOrder).max() ?? -1) + 1
+        folder.add(routineID: routine.id)
+    }
+
+    /// Carpeta con ese nombre, comparando igual que `RoutineFolderService`
+    /// (sin mayúsculas ni acentos). Si por datos antiguos hubiera varias, manda
+    /// la primera en el orden estable de carpetas.
+    static func existingFolder(named name: String, in folders: [RoutineFolder]) -> RoutineFolder? {
+        let trimmed: String = RoutineFolderService.normalizedName(name)
+        guard !trimmed.isEmpty else { return nil }
+
+        return RoutineFolderService.sortedFolders(folders).first { folder in
+            RoutineFolderService.normalizedName(folder.name).compare(
+                trimmed,
+                options: [.caseInsensitive, .diacriticInsensitive]
+            ) == .orderedSame
         }
     }
 
@@ -480,13 +541,26 @@ enum RoutineImportService {
             .joined(separator: " ")
     }
 
-    /// Devuelve un ejercicio local equivalente solo si la equivalencia es
-    /// inequívoca; si no, crea uno nuevo sin tocar los existentes.
+    /// Devuelve el ejercicio local que corresponde al compartido:
+    ///
+    /// 1. **Mismo UUID**: es el mismo ejercicio; se reutiliza aunque el nombre
+    ///    haya cambiado.
+    /// 2. **Misma equivalencia por nombre**, músculo y equipamiento, solo si es
+    ///    inequívoca.
+    /// 3. Si no hay ninguna coincidencia se crea uno nuevo, conservando el UUID
+    ///    del archivo para que una segunda importación lo reconozca.
+    ///
+    /// Nunca modifica un ejercicio existente.
     private static func resolveExercise(
         _ shared: RoutineShareExercise,
         among localExercises: [Exercise],
         context: ModelContext
     ) -> Exercise {
+        if let sharedID: UUID = shared.exerciseID,
+           let sameIdentity: Exercise = localExercises.first(where: { $0.id == sharedID }) {
+            return sameIdentity
+        }
+
         let key: String = equivalenceKey(for: shared.name)
         let muscle: String = shared.muscleGroupRaw
         let equipment: String = shared.equipmentTypeRaw
@@ -514,6 +588,8 @@ enum RoutineImportService {
             return matches[0]
         }
 
+        // Llegados aquí, ningún ejercicio local tiene el UUID del archivo, así
+        // que conservarlo no puede chocar con un ejercicio existente.
         let created: Exercise = makeExercise(from: shared)
         context.insert(created)
         return created
@@ -532,6 +608,7 @@ enum RoutineImportService {
         }
 
         return Exercise(
+            id: shared.exerciseID ?? UUID(),
             name: shared.name.trimmingCharacters(in: .whitespacesAndNewlines),
             muscleGroup: muscleGroup,
             equipmentType: equipment,
