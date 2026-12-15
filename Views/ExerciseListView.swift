@@ -249,6 +249,7 @@ public struct AddExerciseView: View {
     @State private var restSeconds = 90
     @State private var useBpmDrop = false
     @State private var targetBpm = 110
+    @State private var saveErrorMessage: String?
 
     @AppStorage(UserSettingsManager.isHeartRateTrackingEnabledKey)
     private var isHeartRateTrackingEnabled: Bool = true
@@ -313,6 +314,17 @@ public struct AddExerciseView: View {
             .navigationTitle("NUEVO EJERCICIO")
             .navigationBarTitleDisplayMode(.inline)
             .withKeyboardDismiss()
+            .alert(
+                "No se pudo guardar",
+                isPresented: Binding(
+                    get: { saveErrorMessage != nil },
+                    set: { if !$0 { saveErrorMessage = nil } }
+                )
+            ) {
+                Button("Entendido", role: .cancel) { saveErrorMessage = nil }
+            } message: {
+                Text(saveErrorMessage ?? "")
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancelar") { dismiss() }
@@ -344,7 +356,13 @@ public struct AddExerciseView: View {
                             newExercise.secondaryMuscles = info.secondaryMuscles
                         }
                         modelContext.insert(newExercise)
-                        PersistenceService.save(modelContext, operation: "guardar los ejercicios")
+                        // Si falla, se retira el ejercicio insertado (así un
+                        // segundo intento no lo duplica) y la hoja sigue abierta
+                        // con los datos escritos.
+                        guard PersistenceService.saveOrRollback(modelContext, operation: "guardar los ejercicios") else {
+                            saveErrorMessage = "No se ha podido crear el ejercicio. Tus datos siguen en el formulario: vuelve a pulsar Guardar."
+                            return
+                        }
                         dismiss()
                     }
                     .font(EndfieldFont.mono(11.0, weight: .bold))

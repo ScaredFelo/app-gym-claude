@@ -91,7 +91,7 @@ public struct ActiveWorkoutView: View {
             pendingNewRoutinePromptID = nil
             openSetRowID = nil
             persistScrollAnchor()
-            PersistenceService.save(modelContext, operation: "guardar el estado del entrenamiento")
+            viewModel.persist(modelContext, operation: "guardar el estado del entrenamiento")
         }
         .onChange(of: visibleCardID) { _, cardID in
             // La posición se guarda con el identificador de la tarjeta, nunca
@@ -109,7 +109,7 @@ public struct ActiveWorkoutView: View {
             case .inactive:
                 openSetRowID = nil
                 captureScrollAnchor()
-                PersistenceService.save(modelContext, operation: "guardar el estado del entrenamiento")
+                viewModel.persist(modelContext, operation: "guardar el estado del entrenamiento")
             case .background:
                 openSetRowID = nil
                 captureScrollAnchor()

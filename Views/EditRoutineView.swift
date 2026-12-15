@@ -47,6 +47,9 @@ struct EditRoutineView: View {
     @State private var reorderGesture = RoutineReorderGestureState()
     /// Error recuperable al confirmar el orden. El modo no se cierra solo.
     @State private var reorderErrorMessage: String?
+    /// Aviso de un guardado fallido. La pantalla no se cierra y los cambios
+    /// siguen en el editor para poder reintentarlo con GUARDAR.
+    @State private var saveErrorMessage: String?
 
     private var sortedExercises: [RoutineExercise] {
         routine.orderedExercises
@@ -97,6 +100,17 @@ struct EditRoutineView: View {
             } message: {
                 Text(reorderErrorMessage ?? "")
             }
+        }
+        .alert(
+            "No se pudo guardar",
+            isPresented: Binding(
+                get: { saveErrorMessage != nil },
+                set: { if !$0 { saveErrorMessage = nil } }
+            )
+        ) {
+            Button("Entendido", role: .cancel) { saveErrorMessage = nil }
+        } message: {
+            Text(saveErrorMessage ?? "")
         }
         .preferredColorScheme(.dark)
         .tint(EndfieldPalette.accentYellow)
@@ -166,7 +180,7 @@ struct EditRoutineView: View {
                             modelContext.insert(routine)
                         }
 
-                        PersistenceService.save(modelContext, operation: "guardar la rutina")
+                        guard saveRoutine() else { return }
                         dismiss()
                     } label: {
                         Text("GUARDAR")
@@ -193,7 +207,7 @@ struct EditRoutineView: View {
                 }
                 routine.exercises.append(routineExercise)
                 if !isNewRoutine {
-                    PersistenceService.save(modelContext, operation: "guardar la rutina")
+                    saveRoutine()
                 }
             }
         }
@@ -204,7 +218,7 @@ struct EditRoutineView: View {
                 guard routineExercise.replaceExercise(with: exercise) else { return }
 
                 if !isNewRoutine {
-                    PersistenceService.save(modelContext, operation: "guardar la rutina")
+                    saveRoutine()
                 }
             }
         }
@@ -226,7 +240,7 @@ struct EditRoutineView: View {
                     }
                     normalizeSortOrder()
                     if !isNewRoutine {
-                        PersistenceService.save(modelContext, operation: "guardar la rutina")
+                        saveRoutine()
                     }
                 }
                 exercisePendingRemoval = nil
@@ -666,7 +680,7 @@ struct EditRoutineView: View {
         orderDraft.finish()
 
         if applied && !isNewRoutine {
-            PersistenceService.save(modelContext, operation: "guardar el orden de la rutina")
+            saveRoutine(operation: "guardar el orden de la rutina")
         }
     }
 
@@ -690,7 +704,20 @@ struct EditRoutineView: View {
     private func discardNewRoutineIfNeeded() {
         guard isNewRoutine, routine.modelContext != nil else { return }
         modelContext.delete(routine)
-        PersistenceService.save(modelContext, operation: "guardar la rutina")
+        // Si falla, `rollback` descarta también la inserción pendiente: la
+        // rutina nueva no queda guardada, que es lo que pide CANCELAR.
+        _ = PersistenceService.saveOrRollback(modelContext, operation: "descartar la rutina nueva")
+    }
+
+    /// Guarda la rutina y, si falla, avisa sin cerrar el editor. No hace
+    /// `rollback`: los cambios siguen en pantalla y GUARDAR puede reintentarlo.
+    @discardableResult
+    private func saveRoutine(operation: String = "guardar la rutina") -> Bool {
+        guard PersistenceService.save(modelContext, operation: operation) else {
+            saveErrorMessage = "No se ha podido guardar la rutina. Los cambios siguen en el editor: pulsa GUARDAR para reintentarlo."
+            return false
+        }
+        return true
     }
 }
 
