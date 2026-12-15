@@ -20,9 +20,11 @@ y UI están en [AGENTS.md](AGENTS.md); este archivo no las repite, solo las comp
 
 ## 3. Protección de datos y funcionalidades
 
-### Rutinas personales protegidas
+### Rutinas personales (antes protegidas)
 
-Cinco rutinas con UUID estables. Nunca cambiar sus UUID ni sobrescribirlas en importaciones, exportaciones, backups o restauraciones.
+> **Decisión del propietario (15-12-2026):** las cinco rutinas PUSH, PULL, LEGS, UPPER y LOWER **ya no están protegidas** en el código. Se pueden eliminar del generador (`MockDataGenerator`) en un lote de limpieza propio, que debe prepararse aparte, sin tocar el esquema SwiftData y con aviso previo al propietario. Antes de borrarlas, sus definiciones del código se han exportado al split `PPL/UL` en `docs/splits/PPL-UL.appgymsplit` (formato `.appgymsplit` v1). Los UUID se listan solo como referencia histórica.
+
+Cinco rutinas con UUID estables. Mientras sigan en el código, no cambiar sus UUID ni sobrescribirlas en importaciones, exportaciones, backups o restauraciones.
 
 | Rutina | UUID |
 |---|---|
@@ -32,7 +34,7 @@ Cinco rutinas con UUID estables. Nunca cambiar sus UUID ni sobrescribirlas en im
 | UPPER | 6F0E1A10-0004-4000-8000-000000000004 |
 | LOWER | 6F0E1A10-0005-4000-8000-000000000005 |
 
-Identificarlas siempre por UUID, nunca solo por nombre. Detalles completos en `AGENTS.md`.
+Mientras existan, identificarlas siempre por UUID, nunca solo por nombre. Detalles completos en `AGENTS.md`.
 
 ### SwiftData
 
