@@ -38,6 +38,8 @@ struct ExerciseSettingsView: View {
     /// `true` solo cuando la precarga de la inferencia se ha aplicado con una
     /// procedencia correctamente leída. Bloquea el guardado hasta entonces.
     @State private var didLoadValues: Bool = false
+    /// Confirmación antes de sustituir un nombre escrito por el generado.
+    @State private var showingGenerateConfirm: Bool = false
 
     init(exercise: Exercise) {
         self.exercise = exercise
@@ -93,6 +95,12 @@ struct ExerciseSettingsView: View {
             .onAppear(perform: loadResolvedValues)
             // Un fallo de guardado deja la ficha abierta con el borrador
             // intacto: LISTO nunca cierra la pantalla antes de confirmar.
+            .alert("¿Cambiar el nombre?", isPresented: $showingGenerateConfirm) {
+                Button("Cambiar", role: .destructive) { applyGeneratedName() }
+                Button("Cancelar", role: .cancel) {}
+            } message: {
+                Text("¿Seguro que quieres cambiar el nombre a uno generado por nosotros?")
+            }
             .alert("No se ha podido guardar", isPresented: showsSaveError) {
                 Button("REINTENTAR") { saveChanges() }
                 Button("CANCELAR", role: .cancel) { saveState.dismissFailure() }
@@ -134,6 +142,32 @@ struct ExerciseSettingsView: View {
             }
         }
         .disabled(!editorAccess.allowsEditing)
+    }
+
+    /// Nombre propuesto por la app con las opciones actuales de la ficha.
+    private var generatedName: String {
+        let options = ExerciseNameOptions(
+            pattern: draft.pattern,
+            grip: draft.grip,
+            gripWidth: draft.gripWidth,
+            equipmentLabel: draft.equipmentType.rawValue
+        )
+        return ExerciseNameGenerator.suggestedName(for: options) ?? ""
+    }
+
+    /// Pide confirmación solo si ya hay texto; con el campo vacío genera sin avisar.
+    private func requestGenerateName() {
+        guard !generatedName.isEmpty else { return }
+        if draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            applyGeneratedName()
+        } else {
+            showingGenerateConfirm = true
+        }
+    }
+
+    private func applyGeneratedName() {
+        guard !generatedName.isEmpty else { return }
+        draft.name = generatedName
     }
 
     /// Aviso si el nombre ya lo usa otro ejercicio. No bloquea el guardado: el
@@ -206,6 +240,10 @@ struct ExerciseSettingsView: View {
                 TextField("Nombre del ejercicio", text: $draft.name)
                     .tacticalField()
                     .accessibilityLabel("Nombre del ejercicio")
+
+                GenerateNameButton {
+                    requestGenerateName()
+                }
 
                 if let warning: String = duplicateNameWarning {
                     Text(warning)

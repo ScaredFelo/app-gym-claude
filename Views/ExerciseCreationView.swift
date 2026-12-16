@@ -14,13 +14,10 @@ public struct AddExerciseView: View {
 
     @Query(sort: \Exercise.name) private var existingExercises: [Exercise]
 
-    /// El pop-up de nombre generado se muestra una sola vez por instalación.
-    @AppStorage("exerciseNameHintSeen") private var nameHintSeen: Bool = false
-
     // 01 · Identificación
     @State private var name: String = ""
     @State private var nameIsManual: Bool = false
-    @State private var showingNameHint = false
+    @State private var showingGenerateConfirm = false
     @State private var showingDuplicateChoice = false
     @FocusState private var nameFocused: Bool
 
@@ -98,16 +95,11 @@ public struct AddExerciseView: View {
             .onChange(of: gripWidth) { _, _ in refreshSuggestedName() }
             .onChange(of: equipmentType) { _, _ in refreshSuggestedName() }
             .onChange(of: isCompound) { _, newValue in applyDefaultTargetReps(for: newValue) }
-            .onChange(of: nameFocused) { _, focused in
-                if focused && !nameHintSeen {
-                    nameHintSeen = true
-                    showingNameHint = true
-                }
-            }
-            .alert("Nombre generado por AppGym", isPresented: $showingNameHint) {
-                Button("Entendido", role: .cancel) {}
+            .alert("¿Cambiar el nombre?", isPresented: $showingGenerateConfirm) {
+                Button("Cambiar", role: .destructive) { applyGeneratedName() }
+                Button("Cancelar", role: .cancel) {}
             } message: {
-                Text("AppGym creará el nombre a partir de lo que elijas en las preguntas de esta pantalla. Te recomendamos no escribirlo tú: así es más fácil detectar ejercicios repetidos. Podrás cambiarlo al final.")
+                Text("¿Seguro que quieres cambiar el nombre a uno generado por nosotros?")
             }
             .confirmationDialog(
                 "Ya existe un ejercicio con este nombre",
@@ -153,7 +145,11 @@ public struct AddExerciseView: View {
                     }
                     .accessibilityLabel("Nombre del ejercicio")
 
-                Text("Generado a partir de las opciones de abajo. Puedes cambiarlo.")
+                GenerateNameButton {
+                    requestGenerateName()
+                }
+
+                Text("Escribe el nombre o pulsa GENERAR NOMBRE para usar el que propone la app.")
                     .font(EndfieldFont.label(8.0))
                     .foregroundStyle(EndfieldPalette.textSecondary)
 
@@ -370,6 +366,22 @@ public struct AddExerciseView: View {
             equipmentLabel: equipmentType?.rawValue
         )
         return ExerciseNameGenerator.suggestedName(for: options) ?? ""
+    }
+
+    /// Pide confirmación solo si ya hay texto escrito; con el campo vacío genera sin avisar.
+    private func requestGenerateName() {
+        guard !suggestedName.isEmpty else { return }
+        if trimmedName.isEmpty {
+            applyGeneratedName()
+        } else {
+            showingGenerateConfirm = true
+        }
+    }
+
+    private func applyGeneratedName() {
+        guard !suggestedName.isEmpty else { return }
+        name = suggestedName
+        nameIsManual = false
     }
 
     private func refreshSuggestedName() {

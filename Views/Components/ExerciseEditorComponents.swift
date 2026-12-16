@@ -94,3 +94,35 @@ struct ExerciseSegmentButton: View {
         .accessibilityAddTraits(isSelected ? AccessibilityTraits.isSelected : AccessibilityTraits())
     }
 }
+
+/// Botón «GENERAR NOMBRE» debajo del campo de nombre. La confirmación la decide
+/// la pantalla que lo usa.
+struct GenerateNameButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        HStack {
+            Spacer(minLength: 0.0)
+            Button(action: action) {
+                HStack(spacing: 6.0) {
+                    Image(systemName: "wand.and.stars")
+                        .font(EndfieldFont.mono(9.0, weight: .bold))
+                    Text("GENERAR NOMBRE")
+                        .font(EndfieldFont.label(9.0))
+                        .tracking(1.0)
+                }
+                .foregroundStyle(EndfieldPalette.accentYellow)
+                .padding(.horizontal, 10.0)
+                .padding(.vertical, 6.0)
+                .background(EndfieldPalette.bgElevated)
+                .clipShape(ChamferedRectangle(cut: 3.0))
+                .overlay {
+                    ChamferedRectangle(cut: 3.0)
+                        .stroke(EndfieldPalette.accentYellow.opacity(0.5), lineWidth: 1.0)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Generar nombre")
+        }
+    }
+}
