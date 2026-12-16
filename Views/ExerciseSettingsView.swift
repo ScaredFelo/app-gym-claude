@@ -9,6 +9,8 @@ import SwiftData
 struct ExerciseSettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
+    /// Para avisar si el nuevo nombre ya lo usa otro ejercicio.
+    @Query(sort: \Exercise.name) private var allExercises: [Exercise]
 
     /// Solo identifica el registro y permite leer los valores iniciales con
     /// los que se precarga la inferencia del catálogo. Ninguna edición escribe
@@ -134,6 +136,22 @@ struct ExerciseSettingsView: View {
         .disabled(!editorAccess.allowsEditing)
     }
 
+    /// El agarre solo aplica a los patrones de empuje, tracción o curl.
+    private var gripApplies: Bool {
+        guard let pattern = draft.pattern else { return false }
+        return [.press, .jalon, .remo, .curl].contains(pattern)
+    }
+
+    /// Aviso si el nombre ya lo usa otro ejercicio. No bloquea el guardado: el
+    /// nombre de un ejercicio existente nunca se regenera automáticamente.
+    private var duplicateNameWarning: String? {
+        let others: [String] = allExercises
+            .filter { (candidate: Exercise) -> Bool in candidate.id != draft.exerciseID }
+            .map { (candidate: Exercise) -> String in candidate.name }
+        guard ExerciseNameGenerator.isDuplicate(draft.name, amongExisting: others) else { return nil }
+        return "Ya existe otro ejercicio con este nombre. Puedes guardarlo igualmente."
+    }
+
     private var canSave: Bool {
         return didLoadValues && editorAccess.allowsSave && !saveState.isSaving
     }
@@ -194,6 +212,13 @@ struct ExerciseSettingsView: View {
                 TextField("Nombre del ejercicio", text: $draft.name)
                     .tacticalField()
                     .accessibilityLabel("Nombre del ejercicio")
+
+                if let warning: String = duplicateNameWarning {
+                    Text(warning)
+                        .font(EndfieldFont.label(8.0))
+                        .foregroundStyle(EndfieldPalette.accentRed)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
     }
@@ -287,6 +312,82 @@ struct ExerciseSettingsView: View {
     private var executionPanel: some View {
         TacticalPanel(code: "EJE.03", title: "EJECUCIÓN", contentPadding: 12.0) {
             VStack(alignment: .leading, spacing: 10.0) {
+                menuRow(
+                    code: "PAT",
+                    title: "Patrón de movimiento",
+                    currentValue: draft.pattern?.label ?? "Sin elegir"
+                ) {
+                    Button {
+                        draft.pattern = nil
+                    } label: {
+                        Text("Sin elegir")
+                    }
+                    ForEach(ExercisePattern.allCases) { option in
+                        Button {
+                            draft.pattern = option
+                        } label: {
+                            if draft.pattern == option {
+                                Label(option.label, systemImage: "checkmark")
+                            } else {
+                                Text(option.label)
+                            }
+                        }
+                    }
+                }
+
+                if gripApplies {
+                    menuRow(
+                        code: "AGR",
+                        title: "Agarre",
+                        currentValue: draft.grip?.label ?? "Sin agarre"
+                    ) {
+                        Button {
+                            draft.grip = nil
+                            draft.gripWidth = nil
+                        } label: {
+                            Text("Sin agarre")
+                        }
+                        ForEach(ExerciseGrip.allCases) { option in
+                            Button {
+                                draft.grip = option
+                            } label: {
+                                if draft.grip == option {
+                                    Label(option.label, systemImage: "checkmark")
+                                } else {
+                                    Text(option.label)
+                                }
+                            }
+                        }
+                    }
+
+                    if draft.grip != nil {
+                        menuRow(
+                            code: "ANC",
+                            title: "Ancho de agarre",
+                            currentValue: draft.gripWidth?.label ?? "Sin ancho"
+                        ) {
+                            Button {
+                                draft.gripWidth = nil
+                            } label: {
+                                Text("Sin ancho")
+                            }
+                            ForEach(ExerciseGripWidth.allCases) { option in
+                                Button {
+                                    draft.gripWidth = option
+                                } label: {
+                                    if draft.gripWidth == option {
+                                        Label(option.label, systemImage: "checkmark")
+                                    } else {
+                                        Text(option.label)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                tacticalRule
+
                 Text("TIPO DE MOVIMIENTO")
                     .font(EndfieldFont.label(8.0))
                     .tracking(1.2)
@@ -568,6 +669,15 @@ struct ExerciseSettingsView: View {
         }
 
         didLoadValues = true
+
+        // Patrón y agarre. Si la lectura falla, la ficha sigue editable pero no
+        // escribe la tabla de opciones (`optionsLoaded` queda en false).
+        do {
+            let storedOptions: ExerciseOptions? = try ExerciseOptions.options(for: draft.exerciseID, in: modelContext)
+            draft.applyOptions(storedOptions)
+        } catch {
+            print("[Ajustes] No se pudieron leer las opciones del ejercicio: \(error)")
+        }
 
         let resolved: ResolvedExerciseInfo = ExerciseKnowledgeService.resolvedInfo(
             for: exercise,

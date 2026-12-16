@@ -30,6 +30,12 @@ public struct ExerciseSettingsSnapshot: Equatable {
     public var whenRecommended: String
     public var whenNotRecommended: String
     public var notes: String
+    /// Opciones (patrón y agarre) a guardar. Solo se escriben si `writesOptions`
+    /// es `true`, es decir, si las opciones se leyeron bien al abrir la ficha.
+    public var writesOptions: Bool = false
+    public var optionsPatternRaw: String? = nil
+    public var optionsGripRaw: String? = nil
+    public var optionsGripWidthRaw: String? = nil
 
     public init(
         name: String,
@@ -48,8 +54,16 @@ public struct ExerciseSettingsSnapshot: Equatable {
         whyBadExercise: String,
         whenRecommended: String,
         whenNotRecommended: String,
-        notes: String
+        notes: String,
+        writesOptions: Bool = false,
+        optionsPatternRaw: String? = nil,
+        optionsGripRaw: String? = nil,
+        optionsGripWidthRaw: String? = nil
     ) {
+        self.writesOptions = writesOptions
+        self.optionsPatternRaw = optionsPatternRaw
+        self.optionsGripRaw = optionsGripRaw
+        self.optionsGripWidthRaw = optionsGripWidthRaw
         self.name = name
         self.equipmentTypeRaw = equipmentTypeRaw
         self.hasCustomEquipment = hasCustomEquipment
@@ -106,6 +120,13 @@ public struct ExerciseSettingsDraft: Equatable {
     public var whenRecommended: String
     public var whenNotRecommended: String
     public var notes: String
+    /// Patrón de movimiento y agarre (tabla `ExerciseOptions`).
+    public var pattern: ExercisePattern? = nil
+    public var grip: ExerciseGrip? = nil
+    public var gripWidth: ExerciseGripWidth? = nil
+    /// `true` solo si las opciones se leyeron correctamente al abrir la ficha.
+    /// Si no, el guardado no toca la tabla de opciones.
+    public private(set) var optionsLoaded: Bool = false
 
     /// Valores mostrados al abrir la ficha: la referencia de la procedencia.
     public private(set) var initialRequiresStraps: Bool
@@ -135,6 +156,15 @@ public struct ExerciseSettingsDraft: Equatable {
         self.initialRequiresStraps = exercise.requiresStraps
         self.initialPrimaryMuscles = exercise.primaryMuscles
         self.initialSecondaryMuscles = exercise.secondaryMuscles
+    }
+
+    /// Aplica las opciones leídas de `ExerciseOptions`. `nil` significa que no
+    /// hay fila: el ejercicio no tiene opciones elegidas.
+    public mutating func applyOptions(_ row: ExerciseOptions?) {
+        pattern = row?.patternRaw.flatMap { ExercisePattern(rawValue: $0) }
+        grip = row?.gripRaw.flatMap { ExerciseGrip(rawValue: $0) }
+        gripWidth = row?.gripWidthRaw.flatMap { ExerciseGripWidth(rawValue: $0) }
+        optionsLoaded = true
     }
 
     // MARK: Presentación
@@ -266,7 +296,11 @@ public struct ExerciseSettingsDraft: Equatable {
             whyBadExercise: whyBadExercise,
             whenRecommended: whenRecommended,
             whenNotRecommended: whenNotRecommended,
-            notes: notes
+            notes: notes,
+            writesOptions: optionsLoaded,
+            optionsPatternRaw: pattern?.rawValue,
+            optionsGripRaw: grip?.rawValue,
+            optionsGripWidthRaw: gripWidth?.rawValue
         )
     }
 }
@@ -628,6 +662,11 @@ public enum ExerciseSettingsSaveService {
 
             apply(snapshot, to: exercise)
             try MuscleProvenanceStore.setFlags(provenance, for: exerciseID, in: context)
+            do {
+                try writeOptions(snapshot, for: exerciseID, in: context)
+            } catch {
+                throw ExerciseSettingsSaveError.persistenceFailed(error)
+            }
 
             do {
                 try save(context)
@@ -645,6 +684,39 @@ public enum ExerciseSettingsSaveService {
             // pendientes no se tocan.
             context.rollback()
             throw error
+        }
+    }
+
+    /// Escribe patrón y agarre en la misma transacción. Sin opciones elegidas
+    /// se borra la fila; con opciones se crea o se actualiza. Si las opciones
+    /// no se leyeron al abrir la ficha, no se toca nada.
+    private static func writeOptions(
+        _ snapshot: ExerciseSettingsSnapshot,
+        for exerciseID: UUID,
+        in context: ModelContext
+    ) throws {
+        guard snapshot.writesOptions else { return }
+
+        let hasAnyOption: Bool = snapshot.optionsPatternRaw != nil
+            || snapshot.optionsGripRaw != nil
+            || snapshot.optionsGripWidthRaw != nil
+
+        if !hasAnyOption {
+            try ExerciseOptions.removeRows(for: exerciseID, in: context)
+            return
+        }
+
+        if let row: ExerciseOptions = try ExerciseOptions.options(for: exerciseID, in: context) {
+            row.patternRaw = snapshot.optionsPatternRaw
+            row.gripRaw = snapshot.optionsGripRaw
+            row.gripWidthRaw = snapshot.optionsGripWidthRaw
+        } else {
+            context.insert(ExerciseOptions(
+                exerciseID: exerciseID,
+                patternRaw: snapshot.optionsPatternRaw,
+                gripRaw: snapshot.optionsGripRaw,
+                gripWidthRaw: snapshot.optionsGripWidthRaw
+            ))
         }
     }
 
