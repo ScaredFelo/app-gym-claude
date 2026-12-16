@@ -3375,7 +3375,9 @@ enum BackupManager {
     }
 
     private static func normalizedName(_ name: String) -> String {
-        return name
+        // Un nombre antiguo de la simplificación de duplicados cuenta como el definitivo.
+        let resolved: String = ExerciseAliasCatalog.definitiveName(forLegacyName: name) ?? name
+        return resolved
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased()
     }

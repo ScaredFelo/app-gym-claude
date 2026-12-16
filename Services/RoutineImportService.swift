@@ -540,7 +540,9 @@ enum RoutineImportService {
     /// Clave conservadora de equivalencia: nombre normalizado sin mayúsculas,
     /// acentos ni puntuación. Dos nombres distintos nunca comparten clave.
     static func equivalenceKey(for name: String) -> String {
-        let folded: String = name.folding(
+        // Un nombre antiguo de la simplificación de duplicados cuenta como el definitivo.
+        let resolved: String = ExerciseAliasCatalog.definitiveName(forLegacyName: name) ?? name
+        let folded: String = resolved.folding(
             options: [.caseInsensitive, .diacriticInsensitive],
             locale: Locale(identifier: "es_ES")
         )
