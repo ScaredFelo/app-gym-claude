@@ -65,7 +65,7 @@ final class RoutineServiceExerciseResolutionTests: XCTestCase {
             )
         }
 
-        XCTAssertEqual(exercises.count, 47, "El catálogo debe aportar 47 ejercicios únicos")
+        XCTAssertEqual(exercises.count, 45, "El catálogo debe aportar 45 ejercicios únicos")
 
         let session: GeneratedSession = GeneratedSession(
             id: "0-test",

@@ -510,13 +510,13 @@ public final class MockDataGenerator {
         CatalogExerciseDefinition(name: "Press declinado", equipmentType: .smithMachine, restSeconds: 135),
         CatalogExerciseDefinition(name: "Fondos en paralelas", equipmentType: .fixedBar, restSeconds: 135),
         CatalogExerciseDefinition(name: "Aperturas con mancuernas", equipmentType: .dumbbell, restSeconds: 120),
-        CatalogExerciseDefinition(name: "Aperturas en máquina", equipmentType: .plateLoadedMachine, restSeconds: 120),
+        CatalogExerciseDefinition(name: "Aperturas en máquina contractora (Peck deck)", equipmentType: .plateLoadedMachine, restSeconds: 120),
         CatalogExerciseDefinition(name: "Cruces de polea sentado", equipmentType: .cable, restSeconds: 135),
 
         // Dorsal ancho
         CatalogExerciseDefinition(name: "Dominadas", equipmentType: .fixedBar, restSeconds: 135),
-        CatalogExerciseDefinition(name: "Jalon al pecho", equipmentType: .cable, restSeconds: 135),
-        CatalogExerciseDefinition(name: "Remo libre", equipmentType: .olympicBar, restSeconds: 135),
+        CatalogExerciseDefinition(name: "Jalón al pecho", equipmentType: .cable, restSeconds: 135),
+        CatalogExerciseDefinition(name: "Remo libre con barra", equipmentType: .olympicBar, restSeconds: 135),
         CatalogExerciseDefinition(name: "Remo T-bar", equipmentType: .plateLoadedMachine, restSeconds: 135),
         CatalogExerciseDefinition(name: "Pullover en polea alta", equipmentType: .cable, restSeconds: 120),
 
@@ -533,14 +533,14 @@ public final class MockDataGenerator {
         // Deltoides anterior / lateral
         CatalogExerciseDefinition(name: "Press militar", equipmentType: .dumbbell, restSeconds: 135),
         CatalogExerciseDefinition(name: "Press Arnold", equipmentType: .dumbbell, restSeconds: 135),
-        CatalogExerciseDefinition(name: "Press de hombros en maquina", equipmentType: .plateLoadedMachine, restSeconds: 135),
+        CatalogExerciseDefinition(name: "Press de hombro en máquina", equipmentType: .plateLoadedMachine, restSeconds: 135),
         CatalogExerciseDefinition(name: "Elevaciones laterales en máquina", equipmentType: .plateLoadedMachine, restSeconds: 135),
-        CatalogExerciseDefinition(name: "Elevaciones laterales mancuerna", equipmentType: .dumbbell, restSeconds: 135),
+        CatalogExerciseDefinition(name: "Elevaciones laterales con mancuernas", equipmentType: .dumbbell, restSeconds: 135),
         CatalogExerciseDefinition(name: "Elevaciones laterales en polea", equipmentType: .cable, restSeconds: 120),
         CatalogExerciseDefinition(name: "Elevaciones frontales", equipmentType: .dumbbell, restSeconds: 110),
 
         // Deltoides posterior
-        CatalogExerciseDefinition(name: "Jalón a la cara", equipmentType: .cable, restSeconds: 90),
+        CatalogExerciseDefinition(name: "Face pull en polea alta", equipmentType: .cable, restSeconds: 90),
         CatalogExerciseDefinition(name: "Pajaros con mancuernas", equipmentType: .dumbbell, restSeconds: 100),
         CatalogExerciseDefinition(name: "Aperturas inversas en maquina", equipmentType: .plateLoadedMachine, restSeconds: 100),
         CatalogExerciseDefinition(name: "Aperturas inversas en polea", equipmentType: .cable, restSeconds: 135),
@@ -553,7 +553,7 @@ public final class MockDataGenerator {
         CatalogExerciseDefinition(name: "Curl araña", equipmentType: .dumbbell, restSeconds: 135),
 
         // Tríceps
-        CatalogExerciseDefinition(name: "Extensión de tríceps en polea", equipmentType: .cable, restSeconds: 135),
+        CatalogExerciseDefinition(name: "Pushdowns", equipmentType: .cable, restSeconds: 135),
         CatalogExerciseDefinition(name: "Press cerrado", equipmentType: .olympicBar, restSeconds: 135),
         CatalogExerciseDefinition(name: "Press frances", equipmentType: .ezBar, restSeconds: 110),
         CatalogExerciseDefinition(name: "Extensión de tríceps sobre la cabeza", equipmentType: .cable, restSeconds: 135),
@@ -681,14 +681,14 @@ public final class MockDataGenerator {
             CatalogRoutineEntry(exerciseName: "Extensión de tríceps sobre la cabeza", sets: 3, targetRepsMin: 6, targetRepsMax: 8, restSeconds: 135),
             CatalogRoutineEntry(exerciseName: "Cruces de polea sentado", sets: 2, targetRepsMin: 8, targetRepsMax: 10, restSeconds: 135),
             CatalogRoutineEntry(exerciseName: "Press militar", sets: 2, targetRepsMin: 6, targetRepsMax: 8, restSeconds: 135),
-            CatalogRoutineEntry(exerciseName: "Extensión de tríceps en polea", sets: 2, targetRepsMin: 8, targetRepsMax: 10, restSeconds: 135)
+            CatalogRoutineEntry(exerciseName: "Pushdowns", sets: 2, targetRepsMin: 8, targetRepsMax: 10, restSeconds: 135)
         ]),
         CatalogRoutineDefinition(id: UUID(uuidString: "6F0E1A10-0002-4000-8000-000000000002")!, name: "PULL", entries: [
-            CatalogRoutineEntry(exerciseName: "Jalon al pecho", sets: 3, targetRepsMin: 6, targetRepsMax: 8, restSeconds: 135),
+            CatalogRoutineEntry(exerciseName: "Jalón al pecho", sets: 3, targetRepsMin: 6, targetRepsMax: 8, restSeconds: 135),
             CatalogRoutineEntry(exerciseName: "Curl en mancuerna", sets: 3, targetRepsMin: 8, targetRepsMax: 10, restSeconds: 135),
             CatalogRoutineEntry(exerciseName: "Remo en maquina", sets: 2, targetRepsMin: 6, targetRepsMax: 8, restSeconds: 135),
             CatalogRoutineEntry(exerciseName: "Curl araña", sets: 2, targetRepsMin: 8, targetRepsMax: 10, restSeconds: 135),
-            CatalogRoutineEntry(exerciseName: "Remo libre", sets: 2, targetRepsMin: 6, targetRepsMax: 8, restSeconds: 135),
+            CatalogRoutineEntry(exerciseName: "Remo libre con barra", sets: 2, targetRepsMin: 6, targetRepsMax: 8, restSeconds: 135),
             CatalogRoutineEntry(exerciseName: "Aperturas inversas en polea", sets: 3, targetRepsMin: 8, targetRepsMax: 10, restSeconds: 135)
         ]),
         CatalogRoutineDefinition(id: UUID(uuidString: "6F0E1A10-0003-4000-8000-000000000003")!, name: "LEGS", entries: [
@@ -702,9 +702,9 @@ public final class MockDataGenerator {
         CatalogRoutineDefinition(id: UUID(uuidString: "6F0E1A10-0004-4000-8000-000000000004")!, name: "UPPER", entries: [
             CatalogRoutineEntry(exerciseName: "Press banca inclinado", sets: 3, targetRepsMin: 6, targetRepsMax: 8, restSeconds: 135),
             CatalogRoutineEntry(exerciseName: "Cruces de polea sentado", sets: 2, targetRepsMin: 8, targetRepsMax: 10, restSeconds: 135),
-            CatalogRoutineEntry(exerciseName: "Jalon al pecho", sets: 3, targetRepsMin: 6, targetRepsMax: 8, restSeconds: 135),
+            CatalogRoutineEntry(exerciseName: "Jalón al pecho", sets: 3, targetRepsMin: 6, targetRepsMax: 8, restSeconds: 135),
             CatalogRoutineEntry(exerciseName: "Elevaciones laterales en máquina", sets: 2, targetRepsMin: 8, targetRepsMax: 10, restSeconds: 135),
-            CatalogRoutineEntry(exerciseName: "Remo libre", sets: 2, targetRepsMin: 6, targetRepsMax: 8, restSeconds: 135),
+            CatalogRoutineEntry(exerciseName: "Remo libre con barra", sets: 2, targetRepsMin: 6, targetRepsMax: 8, restSeconds: 135),
             CatalogRoutineEntry(exerciseName: "Extensión de tríceps sobre la cabeza", sets: 2, targetRepsMin: 8, targetRepsMax: 10, restSeconds: 135),
             CatalogRoutineEntry(exerciseName: "Curl en mancuerna", sets: 2, targetRepsMin: 8, targetRepsMax: 10, restSeconds: 135),
             CatalogRoutineEntry(exerciseName: "Aperturas inversas en polea", sets: 2, targetRepsMin: 8, targetRepsMax: 10, restSeconds: 135)

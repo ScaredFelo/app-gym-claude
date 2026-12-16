@@ -278,7 +278,7 @@ final class VariantAndExerciseTests: XCTestCase {
     func testUniqueSheetPreservesNotationsAndBiomechanics() throws {
         let catalog: ExerciseCatalogStore = try TestResources.catalogStore()
 
-        XCTAssertEqual(catalog.file.uniqueExercises.count, 47)
+        XCTAssertEqual(catalog.file.uniqueExercises.count, 45)
 
         let exercise = try XCTUnwrap(catalog.file.uniqueExercises.first)
         XCTAssertFalse(exercise.notations.isEmpty)
