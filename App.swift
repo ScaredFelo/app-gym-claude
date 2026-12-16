@@ -622,6 +622,8 @@ enum LaunchTasks {
         // Va después de la tabla base para que sus definiciones antiguas no
         // vuelvan a pisar la clasificación nueva.
         MockDataGenerator.alignCatalogEquipmentIfNeeded(context: context)
+        // Nombres antiguos de la simplificación de duplicados: renombra y reasigna.
+        ExerciseNameSimplificationMigration.runIfNeeded(context: context)
         // Familia y agarre del catálogo: solo rellena ejercicios sin opciones.
         ExerciseFamilyBackfill.runIfNeeded(context: context)
 

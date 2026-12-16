@@ -107,8 +107,8 @@ struct ExerciseCatalogStore {
             )
         }
 
-        guard file.uniqueExercises.count == 47 else {
-            throw SplitGenerationError.integrity("se esperaban 47 ejercicios únicos y hay \(file.uniqueExercises.count)")
+        guard file.uniqueExercises.count == 45 else {
+            throw SplitGenerationError.integrity("se esperaban 45 ejercicios únicos y hay \(file.uniqueExercises.count)")
         }
     }
 }
