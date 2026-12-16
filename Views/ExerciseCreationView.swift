@@ -3,40 +3,53 @@ import SwiftData
 
 // MARK: - Alta de ejercicio
 
-/// Pantalla «NUEVO EJERCICIO», rehecha desde cero. El nombre lo propone la app
-/// a partir de las opciones elegidas; el usuario puede cambiarlo.
+/// Pantalla «NUEVO EJERCICIO». Usa la misma estructura y estilo que la ficha
+/// de edición (apartados 01 a 06). El nombre lo propone la app a partir de las
+/// opciones elegidas y el usuario puede cambiarlo.
 ///
-/// Guarda el ejercicio en `Exercise` y, si hay patrón o agarre, su fila en
-/// `ExerciseOptions`. Sin pruebas ni compilación verificadas en este entorno.
+/// Sin compilar ni probar en este entorno.
 public struct AddExerciseView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
 
     @Query(sort: \Exercise.name) private var existingExercises: [Exercise]
 
-    /// Muestra el pop-up de nombre generado solo una vez por instalación.
+    /// El pop-up de nombre generado se muestra una sola vez por instalación.
     @AppStorage("exerciseNameHintSeen") private var nameHintSeen: Bool = false
 
-    @State private var pattern: ExercisePattern?
-    @State private var grip: ExerciseGrip?
-    @State private var gripWidth: ExerciseGripWidth?
-    @State private var muscleGroup: MuscleGroup = .chest
-    @State private var equipmentType: EquipmentType = .dumbbell
-    @State private var isCompound: Bool = true
-    @State private var requiresStraps = false
-    @State private var targetRepsMin = 6
-    @State private var targetRepsMax = 8
-    @State private var restSeconds = 90
-
-    /// Nombre que se muestra y se guarda. Empieza con la sugerencia y deja de
-    /// seguirla en cuanto el usuario lo escribe a mano.
+    // 01 · Identificación
     @State private var name: String = ""
     @State private var nameIsManual: Bool = false
     @State private var showingNameHint = false
     @State private var showingDuplicateChoice = false
-    @State private var saveErrorMessage: String?
-
     @FocusState private var nameFocused: Bool
+
+    // 02 · Configuración
+    @State private var muscleGroup: MuscleGroup = .chest
+    @State private var equipmentType: EquipmentType = .dumbbell
+    @State private var targetRepsMin = 6
+    @State private var targetRepsMax = 8
+    @State private var restSeconds = 90
+
+    // 03 · Ejecución
+    @State private var isCompound: Bool = true
+    @State private var requiresStraps = false
+    @State private var pattern: ExercisePattern?
+    @State private var grip: ExerciseGrip?
+    @State private var gripWidth: ExerciseGripWidth?
+
+    // 04 · Músculos implicados
+    @State private var primaryMuscles: [MuscleGroup] = [.chest]
+    @State private var secondaryMuscles: [MuscleGroup] = []
+
+    // 05 · Análisis y 06 · Notas
+    @State private var whyGoodExercise = ""
+    @State private var whyBadExercise = ""
+    @State private var whenRecommended = ""
+    @State private var whenNotRecommended = ""
+    @State private var notes = ""
+
+    @State private var saveErrorMessage: String?
 
     public init() {}
 
@@ -45,60 +58,35 @@ public struct AddExerciseView: View {
             ZStack {
                 TechnicalGridBackground()
 
-                Form {
-                    Section {
-                        nameRow
-                    } header: {
-                        sectionHeader("Nombre")
-                    } footer: {
-                        Text(nameFooter)
-                    }
+                ScrollView {
+                    LazyVStack(spacing: 14.0) {
+                        identityPanel
+                        configurationPanel
+                        executionPanel
+                        musclesPanel
+                        analysisPanel
+                        notesPanel
 
-                    Section {
-                        Picker("Grupo muscular", selection: $muscleGroup) {
-                            ForEach(MuscleGroup.primarySelectionCases) { group in
-                                Text(group.rawValue).tag(group)
-                            }
-                        }
-                        Picker("Equipamiento", selection: $equipmentType) {
-                            ForEach(EquipmentType.allCases) { equipment in
-                                Text(equipment.rawValue).tag(equipment)
-                            }
-                        }
-                    } header: {
-                        sectionHeader("Definición")
+                        Color.clear.frame(height: 8.0)
                     }
-
-                    executionSection
-
-                    Section {
-                        Stepper("Mínimo: \(targetRepsMin)", value: $targetRepsMin, in: 1...50)
-                            .onChange(of: targetRepsMin) { _, newValue in
-                                if newValue > targetRepsMax { targetRepsMax = newValue }
-                            }
-                        Stepper("Máximo: \(targetRepsMax)", value: $targetRepsMax, in: 1...50)
-                            .onChange(of: targetRepsMax) { _, newValue in
-                                if newValue < targetRepsMin { targetRepsMin = newValue }
-                            }
-                        Stepper("Descanso: \(restSeconds) s", value: $restSeconds, in: 30...300, step: 15)
-                    } header: {
-                        sectionHeader("Repeticiones y descanso")
-                    }
+                    .padding(.horizontal, 16.0)
+                    .padding(.vertical, 16.0)
                 }
-                .scrollContentBackground(.hidden)
+                .scrollIndicators(.hidden)
             }
             .preferredColorScheme(.dark)
             .tint(EndfieldPalette.accentYellow)
             .navigationTitle("NUEVO EJERCICIO")
             .navigationBarTitleDisplayMode(.inline)
+            .withKeyboardDismiss()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancelar") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Guardar") { requestSave() }
+                    Button("LISTO") { requestSave() }
                         .fontWeight(.bold)
-                        .disabled(trimmedName.isEmpty)
+                        .disabled(!canSave)
                 }
             }
             .onChange(of: pattern) { _, _ in refreshSuggestedName() }
@@ -146,81 +134,232 @@ public struct AddExerciseView: View {
         }
     }
 
-    // MARK: - Secciones
+    // MARK: - 01 · Identificación
 
-    private var nameRow: some View {
-        VStack(alignment: .leading, spacing: 6.0) {
-            TextField("Nombre del ejercicio", text: $name)
-                .focused($nameFocused)
-                .onChange(of: name) { _, newValue in
-                    // Si el usuario escribe, el nombre deja de seguir la sugerencia.
-                    if newValue != suggestedName {
-                        nameIsManual = true
+    private var identityPanel: some View {
+        TacticalPanel(code: "01", title: "IDENTIFICACIÓN", contentPadding: 12.0) {
+            VStack(alignment: .leading, spacing: 6.0) {
+                Text("NOMBRE")
+                    .font(EndfieldFont.label(8.0))
+                    .tracking(1.2)
+                    .foregroundStyle(EndfieldPalette.textSecondary)
+
+                TextField("Nombre del ejercicio", text: $name)
+                    .tacticalField()
+                    .focused($nameFocused)
+                    .onChange(of: name) { _, newValue in
+                        if newValue != suggestedName { nameIsManual = true }
                     }
-                }
-                .accessibilityLabel("Nombre del ejercicio")
+                    .accessibilityLabel("Nombre del ejercicio")
 
-            if let match = matchingExistingName {
-                Text("Ya existe «\(match)».")
-                    .font(.footnote)
-                    .foregroundStyle(EndfieldPalette.accentRed)
+                Text("Generado a partir de las opciones de abajo. Puedes cambiarlo.")
+                    .font(EndfieldFont.label(8.0))
+                    .foregroundStyle(EndfieldPalette.textSecondary)
+
+                if let match: String = matchingExistingName {
+                    Text("Ya existe «\(match)».")
+                        .font(EndfieldFont.label(8.0))
+                        .foregroundStyle(EndfieldPalette.accentRed)
+                }
             }
         }
     }
 
-    private var executionSection: some View {
-        Section {
-            Picker("Patrón de movimiento", selection: $pattern) {
-                Text("Sin elegir").tag(ExercisePattern?.none)
-                ForEach(ExercisePattern.allCases) { option in
-                    Text(option.label).tag(ExercisePattern?.some(option))
+    // MARK: - 02 · Configuración
+
+    private var configurationPanel: some View {
+        TacticalPanel(code: "02", title: "CONFIGURACIÓN", contentPadding: 12.0) {
+            VStack(alignment: .leading, spacing: 10.0) {
+                ExerciseMenuRow(
+                    code: "MSC",
+                    title: "Grupo muscular objetivo",
+                    currentValue: muscleGroup.rawValue
+                ) {
+                    ForEach(MuscleGroup.primarySelectionCases) { group in
+                        Button {
+                            muscleGroup = group
+                            primaryMuscles = [group]
+                        } label: {
+                            Text(group.rawValue)
+                        }
+                    }
                 }
-            }
 
-            Picker("Tipo", selection: $isCompound) {
-                Text("Complejo").tag(true)
-                Text("Aislamiento").tag(false)
-            }
-            .pickerStyle(.segmented)
+                ExerciseMenuRow(
+                    code: "EQP",
+                    title: "Equipamiento",
+                    currentValue: equipmentType.rawValue
+                ) {
+                    ForEach(EquipmentType.allCases) { equipment in
+                        Button {
+                            equipmentType = equipment
+                        } label: {
+                            Text(equipment.rawValue)
+                        }
+                    }
+                }
 
-            if gripApplies {
-                Picker("Agarre", selection: $grip) {
-                    Text("Sin agarre").tag(ExerciseGrip?.none)
+                Rectangle()
+                    .fill(EndfieldPalette.borderSubtle)
+                    .frame(height: 1.0)
+
+                TacticalStepperRow(
+                    code: "MIN",
+                    title: "Repeticiones mínimas",
+                    value: $targetRepsMin,
+                    range: 1...50
+                )
+                .onChange(of: targetRepsMin) { _, newValue in
+                    if newValue > targetRepsMax { targetRepsMax = newValue }
+                }
+
+                TacticalStepperRow(
+                    code: "MAX",
+                    title: "Repeticiones máximas",
+                    value: $targetRepsMax,
+                    range: 1...50
+                )
+                .onChange(of: targetRepsMax) { _, newValue in
+                    if newValue < targetRepsMin { targetRepsMin = newValue }
+                }
+
+                TacticalStepperRow(
+                    code: "RST",
+                    title: "Descanso (segundos)",
+                    value: $restSeconds,
+                    range: 30...300,
+                    step: 15,
+                    unit: "s"
+                )
+            }
+        }
+    }
+
+    // MARK: - 03 · Ejecución
+
+    private var executionPanel: some View {
+        TacticalPanel(code: "03", title: "EJECUCIÓN", contentPadding: 12.0) {
+            VStack(alignment: .leading, spacing: 10.0) {
+                Text("TIPO DE MOVIMIENTO")
+                    .font(EndfieldFont.label(8.0))
+                    .tracking(1.2)
+                    .foregroundStyle(EndfieldPalette.textSecondary)
+
+                HStack(spacing: 6.0) {
+                    ExerciseSegmentButton(title: "COMPLEJO", isSelected: isCompound) {
+                        isCompound = true
+                    }
+                    ExerciseSegmentButton(title: "AISLAMIENTO", isSelected: !isCompound) {
+                        isCompound = false
+                    }
+                }
+
+                ExerciseMenuRow(
+                    code: "PAT",
+                    title: "Patrón de movimiento",
+                    currentValue: pattern?.label ?? "Sin elegir"
+                ) {
+                    Button { pattern = nil } label: { Text("Sin elegir") }
+                    ForEach(ExercisePattern.allCases) { option in
+                        Button { pattern = option } label: { Text(option.label) }
+                    }
+                }
+
+                ExerciseMenuRow(
+                    code: "AGR",
+                    title: "Agarre",
+                    currentValue: grip?.label ?? "Sin agarre"
+                ) {
+                    Button {
+                        grip = nil
+                    } label: {
+                        Text("Sin agarre")
+                    }
                     ForEach(ExerciseGrip.allCases) { option in
-                        Text(option.label).tag(ExerciseGrip?.some(option))
+                        Button { grip = option } label: { Text(option.label) }
                     }
                 }
 
                 if grip != nil {
-                    Picker("Ancho", selection: $gripWidth) {
-                        Text("Sin ancho").tag(ExerciseGripWidth?.none)
+                    ExerciseMenuRow(
+                        code: "ANC",
+                        title: "Ancho de agarre",
+                        currentValue: gripWidth?.label ?? "Sin ancho"
+                    ) {
+                        Button { gripWidth = nil } label: { Text("Sin ancho") }
                         ForEach(ExerciseGripWidth.allCases) { option in
-                            Text(option.label).tag(ExerciseGripWidth?.some(option))
+                            Button { gripWidth = option } label: { Text(option.label) }
                         }
                     }
                 }
-            }
 
-            Toggle("Requiere straps", isOn: $requiresStraps)
-        } header: {
-            sectionHeader("EJE.03 · Ejecución")
+                Rectangle()
+                    .fill(EndfieldPalette.borderSubtle)
+                    .frame(height: 1.0)
+
+                Toggle(isOn: $requiresStraps) {
+                    Text("REQUIERE STRAPS")
+                        .font(EndfieldFont.label(9.0))
+                        .tracking(0.8)
+                        .foregroundStyle(EndfieldPalette.textPrimary)
+                }
+                .tint(EndfieldPalette.accentYellow)
+            }
         }
     }
 
-    private func sectionHeader(_ text: String) -> some View {
-        Text(text.uppercased())
-            .font(EndfieldFont.label(9.0))
-            .tracking(1.0)
-            .foregroundStyle(EndfieldPalette.textSecondary)
+    // MARK: - 04 · Músculos implicados
+
+    private var musclesPanel: some View {
+        TacticalPanel(code: "04", title: "MÚSCULOS IMPLICADOS", contentPadding: 12.0) {
+            VStack(alignment: .leading, spacing: 12.0) {
+                AnatomicalMuscleMapView(
+                    primaryMuscles: primaryMuscles,
+                    secondaryMuscles: secondaryMuscles
+                )
+
+                MuscleSelectionGrid(
+                    title: "Principales",
+                    code: "PRI",
+                    selection: $primaryMuscles,
+                    tint: EndfieldPalette.accentYellow,
+                    groups: MuscleGroup.primarySelectionCases
+                )
+
+                MuscleSelectionGrid(
+                    title: "Secundarios",
+                    code: "SEC",
+                    selection: $secondaryMuscles,
+                    tint: EndfieldPalette.accentCyan,
+                    groups: MuscleGroup.secondarySelectionCases
+                )
+            }
+        }
+    }
+
+    // MARK: - 05 · Análisis y 06 · Notas
+
+    private var analysisPanel: some View {
+        TacticalPanel(code: "05", title: "ANÁLISIS BIOMECÁNICO", contentPadding: 12.0) {
+            VStack(alignment: .leading, spacing: 12.0) {
+                BiomechanicalTextEditor(title: "Por qué es un buen ejercicio", code: "A-01", text: $whyGoodExercise)
+                BiomechanicalTextEditor(title: "Por qué no es un buen ejercicio", code: "A-02", text: $whyBadExercise)
+                BiomechanicalTextEditor(title: "Cuándo se recomienda", code: "A-03", text: $whenRecommended)
+                BiomechanicalTextEditor(title: "Cuándo NO se recomienda", code: "A-04", text: $whenNotRecommended)
+            }
+        }
+    }
+
+    private var notesPanel: some View {
+        TacticalPanel(code: "06", title: "NOTAS", contentPadding: 12.0) {
+            TextField("Notas apuntadas del ejercicio", text: $notes, axis: .vertical)
+                .lineLimit(2...6)
+                .tacticalField()
+                .accessibilityLabel("Notas del ejercicio")
+        }
     }
 
     // MARK: - Nombre
-
-    /// El agarre solo tiene sentido en patrones de tracción, empuje o curl.
-    private var gripApplies: Bool {
-        guard let pattern else { return false }
-        return [.press, .jalon, .remo, .curl].contains(pattern)
-    }
 
     private var suggestedName: String {
         let options = ExerciseNameOptions(
@@ -243,19 +382,22 @@ public struct AddExerciseView: View {
     }
 
     private var matchingExistingName: String? {
-        let names = existingExercises.map { $0.name }
+        let names: [String] = existingExercises.map { (exercise: Exercise) -> String in exercise.name }
         guard ExerciseNameGenerator.isDuplicate(trimmedName, amongExisting: names) else { return nil }
-        return names.first { ExerciseNameGenerator.duplicateKey(for: $0) == ExerciseNameGenerator.duplicateKey(for: trimmedName) }
+        let key: String = ExerciseNameGenerator.duplicateKey(for: trimmedName)
+        return names.first { (candidate: String) -> Bool in
+            ExerciseNameGenerator.duplicateKey(for: candidate) == key
+        }
     }
 
-    private var nameFooter: String {
-        "Generado a partir de las opciones de abajo. Puedes cambiarlo."
+    private var canSave: Bool {
+        !trimmedName.isEmpty && !primaryMuscles.isEmpty
     }
 
     // MARK: - Guardado
 
     private func requestSave() {
-        guard !trimmedName.isEmpty else { return }
+        guard canSave else { return }
         if matchingExistingName != nil {
             showingDuplicateChoice = true
         } else {
@@ -264,43 +406,42 @@ public struct AddExerciseView: View {
     }
 
     private func save() {
-        let restCondition: RestCondition = .timer(seconds: restSeconds)
+        let primary: [MuscleGroup] = primaryMuscles
         let newExercise = Exercise(
             name: trimmedName,
-            muscleGroup: muscleGroup,
+            muscleGroup: primary.first ?? .chest,
             equipmentType: equipmentType,
             requiresStraps: requiresStraps,
             targetRepsMin: targetRepsMin,
             targetRepsMax: targetRepsMax,
-            defaultRestCondition: restCondition,
+            defaultRestCondition: .timer(seconds: restSeconds),
             isCompound: isCompound,
-            primaryMuscles: [muscleGroup]
+            primaryMuscles: primary,
+            secondaryMuscles: secondaryMuscles,
+            whyGoodExercise: whyGoodExercise,
+            whyBadExercise: whyBadExercise,
+            whenRecommended: whenRecommended,
+            whenNotRecommended: whenNotRecommended,
+            notes: notes
         )
         newExercise.hasCustomEquipment = true
         newExercise.hasCustomRestCondition = true
-        if requiresStraps {
-            newExercise.hasCustomRequiresStraps = true
-        } else {
-            let info: ResolvedExerciseInfo = ExerciseKnowledgeService.resolvedInfo(for: newExercise)
-            newExercise.requiresStraps = info.requiresStraps
-            newExercise.secondaryMuscles = info.secondaryMuscles
-        }
+        newExercise.hasCustomRequiresStraps = requiresStraps
         modelContext.insert(newExercise)
 
         // Solo se guarda fila de opciones si el usuario eligió algo.
         if pattern != nil || grip != nil {
-            let options = ExerciseOptions(
+            modelContext.insert(ExerciseOptions(
                 exerciseID: newExercise.id,
                 patternRaw: pattern?.rawValue,
                 gripRaw: grip?.rawValue,
                 gripWidthRaw: gripWidth?.rawValue
-            )
-            modelContext.insert(options)
+            ))
         }
 
         // Si falla, se retira lo insertado y la hoja sigue abierta con los datos.
         guard PersistenceService.saveOrRollback(modelContext, operation: "guardar el ejercicio") else {
-            saveErrorMessage = "No se ha podido crear el ejercicio. Tus datos siguen en el formulario: vuelve a pulsar Guardar."
+            saveErrorMessage = "No se ha podido crear el ejercicio. Tus datos siguen en el formulario: vuelve a pulsar LISTO."
             return
         }
         dismiss()

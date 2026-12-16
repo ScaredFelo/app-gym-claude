@@ -136,12 +136,6 @@ struct ExerciseSettingsView: View {
         .disabled(!editorAccess.allowsEditing)
     }
 
-    /// El agarre solo aplica a los patrones de empuje, tracción o curl.
-    private var gripApplies: Bool {
-        guard let pattern = draft.pattern else { return false }
-        return [.press, .jalon, .remo, .curl].contains(pattern)
-    }
-
     /// Aviso si el nombre ya lo usa otro ejercicio. No bloquea el guardado: el
     /// nombre de un ejercicio existente nunca se regenera automáticamente.
     private var duplicateNameWarning: String? {
@@ -335,7 +329,6 @@ struct ExerciseSettingsView: View {
                     }
                 }
 
-                if gripApplies {
                     menuRow(
                         code: "AGR",
                         title: "Agarre",
@@ -384,7 +377,6 @@ struct ExerciseSettingsView: View {
                             }
                         }
                     }
-                }
 
                 tacticalRule
 
@@ -459,6 +451,11 @@ struct ExerciseSettingsView: View {
     private var musclesPanel: some View {
         TacticalPanel(code: "MSC.04", title: "MÚSCULOS IMPLICADOS", contentPadding: 12.0) {
             VStack(alignment: .leading, spacing: 12.0) {
+                AnatomicalMuscleMapView(
+                    primaryMuscles: draft.primaryMuscles,
+                    secondaryMuscles: draft.secondaryMuscles
+                )
+
                 MuscleSelectionGrid(
                     title: "Principales",
                     code: "PRI",
