@@ -195,6 +195,18 @@ enum AppSchemaV9: VersionedSchema {
     }
 }
 
+/// Versión 10: añade la entidad `ExerciseOptions` (patrón de movimiento y
+/// agarre del ejercicio). Es ligera: solo crea una tabla vacía. Ningún ejercicio,
+/// rutina, sesión ni copia existente cambia; los ejercicios antiguos quedan sin
+/// fila, es decir, sin opciones elegidas.
+enum AppSchemaV10: VersionedSchema {
+    static var versionIdentifier: Schema.Version { Schema.Version(10, 0, 0) }
+
+    static var models: [any PersistentModel.Type] {
+        AppSchemaV9.models + [ExerciseOptions.self]
+    }
+}
+
 /// Plan de migración de SwiftData.
 ///
 /// Solo se registran las etapas que cambian de verdad la forma del esquema:
@@ -207,6 +219,8 @@ enum AppSchemaV9: VersionedSchema {
 ///   `WorkoutSessionRoutineLink` (rutina de cada sesión). Es ligera porque solo
 ///   crea una tabla vacía: no se altera ninguna tabla existente y las sesiones
 ///   antiguas quedan sin relación explícita.
+/// - `AppSchemaV9 -> AppSchemaV10`: añade la entidad `ExerciseOptions`
+///   (patrón de movimiento y agarre). Ligera: solo crea una tabla vacía.
 /// - `AppSchemaV8 -> AppSchemaV9`: añade las entidades
 ///   `PhysicalProgressEntry` y `PhysicalProgressPhoto` (Evolución Física).
 ///   También es ligera: solo crea tablas vacías y deja intactas las tablas de
@@ -235,7 +249,8 @@ enum AppMigrationPlan: SchemaMigrationPlan {
             AppSchemaV6.self,
             AppSchemaV7.self,
             AppSchemaV8.self,
-            AppSchemaV9.self
+            AppSchemaV9.self,
+            AppSchemaV10.self
         ]
     }
     static var stages: [MigrationStage] {
@@ -244,7 +259,8 @@ enum AppMigrationPlan: SchemaMigrationPlan {
             .lightweight(fromVersion: AppSchemaV5.self, toVersion: AppSchemaV6.self),
             .lightweight(fromVersion: AppSchemaV6.self, toVersion: AppSchemaV7.self),
             .lightweight(fromVersion: AppSchemaV7.self, toVersion: AppSchemaV8.self),
-            .lightweight(fromVersion: AppSchemaV8.self, toVersion: AppSchemaV9.self)
+            .lightweight(fromVersion: AppSchemaV8.self, toVersion: AppSchemaV9.self),
+            .lightweight(fromVersion: AppSchemaV9.self, toVersion: AppSchemaV10.self)
         ]
     }
 }
@@ -355,7 +371,7 @@ enum StoreBootstrap {
     /// persistencia y migración siguen pasando su propio `storeURL` y, por
     /// tanto, siguen usando disco exactamente igual que antes.
     static func makeContainer(storeURL: URL? = nil) -> Outcome {
-        let schema = Schema(versionedSchema: AppSchemaV9.self)
+        let schema = Schema(versionedSchema: AppSchemaV10.self)
         let opensTemporaryStoreForTestHost: Bool = storeURL == nil && TestEnvironment.isTestHost
 
         do {

@@ -148,6 +148,8 @@ enum ExerciseDeletionService {
         // catálogo exactamente como estaba.
         do {
             try MuscleProvenanceStore.setFlags(.none, for: exercise.id, in: context)
+            // Las opciones (patrón y agarre) van con el ejercicio, igual que la procedencia.
+            try ExerciseOptions.removeRows(for: exercise.id, in: context)
         } catch {
             print("[Persistence] No se pudo leer la procedencia de «\(exercise.name)»: \(error)")
             return .provenanceUnavailable
