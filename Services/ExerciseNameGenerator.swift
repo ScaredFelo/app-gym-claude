@@ -74,26 +74,27 @@ struct ExerciseNameOptions: Equatable {
 /// la pantalla, no este generador.
 enum ExerciseNameGenerator {
 
-    /// Nombre sugerido, o `nil` si todavía no hay familia elegida.
+    /// Nombre sugerido, o `nil` si no hay ni familia ni agarre elegidos.
+    /// El agarre siempre aparece en el nombre cuando está elegido, con o sin familia.
     static func suggestedName(for options: ExerciseNameOptions) -> String? {
-        guard let pattern = options.pattern else { return nil }
-
-        var name: String = pattern.label
+        var name: String = options.pattern?.label ?? ""
 
         if let grip = options.grip {
-            name += " agarre"
+            name += name.isEmpty ? "Agarre" : " agarre"
             if let width = options.gripWidth {
                 name += " \(width.label)"
             }
             name += " \(grip.label)"
         }
 
-        if let equipment = options.equipmentLabel?.trimmingCharacters(in: .whitespacesAndNewlines),
+        // El equipamiento solo no describe un ejercicio: sin familia ni agarre no hay nombre.
+        if !name.isEmpty,
+           let equipment = options.equipmentLabel?.trimmingCharacters(in: .whitespacesAndNewlines),
            !equipment.isEmpty {
             name += " con \(equipment.lowercased())"
         }
 
-        return name
+        return name.isEmpty ? nil : name
     }
 
     /// Clave de comparación para detectar repetidos: minúsculas, sin acentos y
