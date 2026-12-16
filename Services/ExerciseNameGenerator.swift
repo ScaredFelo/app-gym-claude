@@ -61,16 +61,20 @@ struct ExerciseNameOptions: Equatable {
 
 /// Genera el nombre sugerido y la clave con la que se detectan repetidos.
 ///
-/// Reglas (propuesta pendiente de validar con ejemplos reales):
-/// - Base: el patrón (p. ej. «Jalón»). Sin patrón no hay nombre sugerido.
-/// - El agarre se añade solo si está definido: «agarre ancho prono».
-///   Si hay ancho sin agarre, se ignora el ancho.
-/// - El equipamiento va entre paréntesis si se conoce.
+/// Reglas:
+/// - Base: la familia de movimiento (p. ej. «Press inclinado»). Sin familia no
+///   hay nombre sugerido.
+/// - Agarre, si está definido: «agarre neutro» o «agarre ancho prono».
+///   El ancho solo se añade si hay agarre.
+/// - Equipamiento, si se ha elegido: «con mancuernas», «con poleas».
 ///
-/// Ejemplo: patrón jalón, agarre neutro, poleas → «Jalón agarre neutro (Poleas)».
+/// Ejemplos: «Press inclinado con mancuernas»,
+/// «Tracción vertical agarre neutro con poleas».
+/// Un nombre que el usuario escriba a mano nunca se sobrescribe: eso lo decide
+/// la pantalla, no este generador.
 enum ExerciseNameGenerator {
 
-    /// Nombre sugerido, o `nil` si todavía no hay patrón elegido.
+    /// Nombre sugerido, o `nil` si todavía no hay familia elegida.
     static func suggestedName(for options: ExerciseNameOptions) -> String? {
         guard let pattern = options.pattern else { return nil }
 
@@ -86,7 +90,7 @@ enum ExerciseNameGenerator {
 
         if let equipment = options.equipmentLabel?.trimmingCharacters(in: .whitespacesAndNewlines),
            !equipment.isEmpty {
-            name += " (\(equipment))"
+            name += " con \(equipment.lowercased())"
         }
 
         return name

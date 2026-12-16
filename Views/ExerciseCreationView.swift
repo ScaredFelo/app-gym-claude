@@ -26,7 +26,8 @@ public struct AddExerciseView: View {
 
     // 02 · Configuración
     @State private var muscleGroup: MuscleGroup = .chest
-    @State private var equipmentType: EquipmentType = .dumbbell
+    /// Sin valor por defecto: el equipamiento lo elige el usuario, y es obligatorio.
+    @State private var equipmentType: EquipmentType?
     @State private var targetRepsMin = 6
     @State private var targetRepsMax = 8
     @State private var restSeconds = 90
@@ -188,7 +189,7 @@ public struct AddExerciseView: View {
                 ExerciseMenuRow(
                     code: "EQP",
                     title: "Equipamiento",
-                    currentValue: equipmentType.rawValue
+                    currentValue: equipmentType?.rawValue ?? "Sin elegir"
                 ) {
                     ForEach(EquipmentType.allCases) { equipment in
                         Button {
@@ -366,7 +367,7 @@ public struct AddExerciseView: View {
             pattern: pattern,
             grip: grip,
             gripWidth: gripWidth,
-            equipmentLabel: equipmentType.rawValue
+            equipmentLabel: equipmentType?.rawValue
         )
         return ExerciseNameGenerator.suggestedName(for: options) ?? ""
     }
@@ -391,7 +392,7 @@ public struct AddExerciseView: View {
     }
 
     private var canSave: Bool {
-        !trimmedName.isEmpty && !primaryMuscles.isEmpty
+        !trimmedName.isEmpty && !primaryMuscles.isEmpty && equipmentType != nil
     }
 
     // MARK: - Guardado
@@ -410,7 +411,7 @@ public struct AddExerciseView: View {
         let newExercise = Exercise(
             name: trimmedName,
             muscleGroup: primary.first ?? .chest,
-            equipmentType: equipmentType,
+            equipmentType: equipmentType ?? .dumbbell,
             requiresStraps: requiresStraps,
             targetRepsMin: targetRepsMin,
             targetRepsMax: targetRepsMax,
