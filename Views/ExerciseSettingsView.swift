@@ -350,13 +350,13 @@ struct ExerciseSettingsView: View {
                     currentValue: draft.pattern?.label ?? "Sin elegir"
                 ) {
                     Button {
-                        draft.pattern = nil
+                        selectPattern(nil)
                     } label: {
                         Text("Sin elegir")
                     }
                     ForEach(ExerciseFamily.allCases) { option in
                         Button {
-                            draft.pattern = option
+                            selectPattern(option)
                         } label: {
                             if draft.pattern == option {
                                 Label(option.label, systemImage: "checkmark")
@@ -367,6 +367,8 @@ struct ExerciseSettingsView: View {
                     }
                 }
 
+                // El agarre solo importa en remos y tracciones verticales.
+                if draft.pattern?.showsGrip == true {
                     menuRow(
                         code: "AGR",
                         title: "Agarre",
@@ -374,7 +376,6 @@ struct ExerciseSettingsView: View {
                     ) {
                         Button {
                             draft.grip = nil
-                            draft.gripWidth = nil
                         } label: {
                             Text("Sin agarre")
                         }
@@ -390,31 +391,33 @@ struct ExerciseSettingsView: View {
                             }
                         }
                     }
+                }
 
-                    if draft.grip != nil {
-                        menuRow(
-                            code: "ANC",
-                            title: "Ancho de agarre",
-                            currentValue: draft.gripWidth?.label ?? "Sin ancho"
-                        ) {
+                // El ancho importa en press y en remos/tracciones.
+                if draft.pattern?.showsGripWidth == true {
+                    menuRow(
+                        code: "ANC",
+                        title: "Ancho de agarre",
+                        currentValue: draft.gripWidth?.label ?? "Sin ancho"
+                    ) {
+                        Button {
+                            draft.gripWidth = nil
+                        } label: {
+                            Text("Sin ancho")
+                        }
+                        ForEach(ExerciseGripWidth.allCases) { option in
                             Button {
-                                draft.gripWidth = nil
+                                draft.gripWidth = option
                             } label: {
-                                Text("Sin ancho")
-                            }
-                            ForEach(ExerciseGripWidth.allCases) { option in
-                                Button {
-                                    draft.gripWidth = option
-                                } label: {
-                                    if draft.gripWidth == option {
-                                        Label(option.label, systemImage: "checkmark")
-                                    } else {
-                                        Text(option.label)
-                                    }
+                                if draft.gripWidth == option {
+                                    Label(option.label, systemImage: "checkmark")
+                                } else {
+                                    Text(option.label)
                                 }
                             }
                         }
                     }
+                }
 
                 tacticalRule
 
@@ -571,6 +574,13 @@ struct ExerciseSettingsView: View {
     }
 
     // MARK: - Piezas reutilizables
+
+    /// Cambia el patrón y descarta agarre y ancho si el nuevo patrón no los usa.
+    private func selectPattern(_ family: ExerciseFamily?) {
+        draft.pattern = family
+        if family?.showsGrip != true { draft.grip = nil }
+        if family?.showsGripWidth != true { draft.gripWidth = nil }
+    }
 
     private var tacticalRule: some View {
         Rectangle()
