@@ -121,9 +121,9 @@ public struct ExerciseSettingsDraft: Equatable {
     public var whenNotRecommended: String
     public var notes: String
     /// Patrón de movimiento y agarre (tabla `ExerciseOptions`).
-    public var pattern: ExercisePattern? = nil
-    public var grip: ExerciseGrip? = nil
-    public var gripWidth: ExerciseGripWidth? = nil
+    var pattern: ExercisePattern? = nil
+    var grip: ExerciseGrip? = nil
+    var gripWidth: ExerciseGripWidth? = nil
     /// `true` solo si las opciones se leyeron correctamente al abrir la ficha.
     /// Si no, el guardado no toca la tabla de opciones.
     public private(set) var optionsLoaded: Bool = false
