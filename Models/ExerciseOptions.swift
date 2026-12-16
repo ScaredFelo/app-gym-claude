@@ -17,7 +17,7 @@ import SwiftData
 public final class ExerciseOptions {
     /// `Exercise.id` del ejercicio al que pertenecen las opciones.
     public var exerciseID: UUID
-    /// Patrón de movimiento (`ExercisePattern.rawValue`), o `nil` si no se eligió.
+    /// Patrón de movimiento (`ExerciseFamily.rawValue`), o `nil` si no se eligió.
     public var patternRaw: String?
     /// Agarre (`ExerciseGrip.rawValue`), o `nil` si no aplica.
     public var gripRaw: String?

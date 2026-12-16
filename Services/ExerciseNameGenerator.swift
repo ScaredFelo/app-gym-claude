@@ -2,37 +2,6 @@ import Foundation
 
 // MARK: - Generador de nombre de ejercicio
 
-/// Patrón de movimiento elegido en EJE.03. Lista confirmada por el propietario
-/// (16-12-2026). Es un valor de presentación: no se guarda como clave.
-enum ExercisePattern: String, CaseIterable, Identifiable {
-    case press
-    case jalon
-    case remo
-    case curl
-    case sentadilla
-    case bisagra
-    case zancada
-    case aislamiento
-    case transporte
-
-    var id: String { rawValue }
-
-    /// Texto que aparece en el nombre generado.
-    var label: String {
-        switch self {
-        case .press: return "Press"
-        case .jalon: return "Jalón"
-        case .remo: return "Remo"
-        case .curl: return "Curl"
-        case .sentadilla: return "Sentadilla"
-        case .bisagra: return "Bisagra"
-        case .zancada: return "Zancada"
-        case .aislamiento: return "Aislamiento"
-        case .transporte: return "Transporte"
-        }
-    }
-}
-
 /// Agarre elegido en EJE.03. Solo tiene sentido en algunos patrones.
 enum ExerciseGrip: String, CaseIterable, Identifiable {
     case prono
@@ -71,14 +40,14 @@ enum ExerciseGripWidth: String, CaseIterable, Identifiable {
 
 /// Opciones que el usuario elige antes de que la app proponga el nombre.
 struct ExerciseNameOptions: Equatable {
-    var pattern: ExercisePattern?
+    var pattern: ExerciseFamily?
     var grip: ExerciseGrip?
     var gripWidth: ExerciseGripWidth?
     /// Nombre del equipamiento tal como se muestra en la app (p. ej. «Poleas»).
     var equipmentLabel: String?
 
     init(
-        pattern: ExercisePattern? = nil,
+        pattern: ExerciseFamily? = nil,
         grip: ExerciseGrip? = nil,
         gripWidth: ExerciseGripWidth? = nil,
         equipmentLabel: String? = nil

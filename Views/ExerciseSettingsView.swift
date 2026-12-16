@@ -316,7 +316,7 @@ struct ExerciseSettingsView: View {
                     } label: {
                         Text("Sin elegir")
                     }
-                    ForEach(ExercisePattern.allCases) { option in
+                    ForEach(ExerciseFamily.allCases) { option in
                         Button {
                             draft.pattern = option
                         } label: {

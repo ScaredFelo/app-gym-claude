@@ -34,7 +34,7 @@ public struct AddExerciseView: View {
     // 03 · Ejecución
     @State private var isCompound: Bool = true
     @State private var requiresStraps = false
-    @State private var pattern: ExercisePattern?
+    @State private var pattern: ExerciseFamily?
     @State private var grip: ExerciseGrip?
     @State private var gripWidth: ExerciseGripWidth?
 
@@ -260,7 +260,7 @@ public struct AddExerciseView: View {
                     currentValue: pattern?.label ?? "Sin elegir"
                 ) {
                     Button { pattern = nil } label: { Text("Sin elegir") }
-                    ForEach(ExercisePattern.allCases) { option in
+                    ForEach(ExerciseFamily.allCases) { option in
                         Button { pattern = option } label: { Text(option.label) }
                     }
                 }
