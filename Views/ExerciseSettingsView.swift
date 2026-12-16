@@ -38,6 +38,8 @@ struct ExerciseSettingsView: View {
     /// `true` solo cuando la precarga de la inferencia se ha aplicado con una
     /// procedencia correctamente leída. Bloquea el guardado hasta entonces.
     @State private var didLoadValues: Bool = false
+    /// Confirmación antes de sustituir un nombre escrito por el generado.
+    @State private var showingGenerateConfirm: Bool = false
 
     init(exercise: Exercise) {
         self.exercise = exercise
@@ -93,6 +95,12 @@ struct ExerciseSettingsView: View {
             .onAppear(perform: loadResolvedValues)
             // Un fallo de guardado deja la ficha abierta con el borrador
             // intacto: LISTO nunca cierra la pantalla antes de confirmar.
+            .alert("¿Cambiar el nombre?", isPresented: $showingGenerateConfirm) {
+                Button("Cambiar", role: .destructive) { applyGeneratedName() }
+                Button("Cancelar", role: .cancel) {}
+            } message: {
+                Text("¿Seguro que quieres cambiar el nombre a uno generado por nosotros?")
+            }
             .alert("No se ha podido guardar", isPresented: showsSaveError) {
                 Button("REINTENTAR") { saveChanges() }
                 Button("CANCELAR", role: .cancel) { saveState.dismissFailure() }
@@ -136,10 +144,30 @@ struct ExerciseSettingsView: View {
         .disabled(!editorAccess.allowsEditing)
     }
 
-    /// El agarre solo aplica a los patrones de empuje, tracción o curl.
-    private var gripApplies: Bool {
-        guard let pattern = draft.pattern else { return false }
-        return [.press, .jalon, .remo, .curl].contains(pattern)
+    /// Nombre propuesto por la app con las opciones actuales de la ficha.
+    private var generatedName: String {
+        let options = ExerciseNameOptions(
+            pattern: draft.pattern,
+            grip: draft.grip,
+            gripWidth: draft.gripWidth,
+            equipmentLabel: draft.equipmentType.rawValue
+        )
+        return ExerciseNameGenerator.suggestedName(for: options) ?? ""
+    }
+
+    /// Pide confirmación solo si ya hay texto; con el campo vacío genera sin avisar.
+    private func requestGenerateName() {
+        guard !generatedName.isEmpty else { return }
+        if draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            applyGeneratedName()
+        } else {
+            showingGenerateConfirm = true
+        }
+    }
+
+    private func applyGeneratedName() {
+        guard !generatedName.isEmpty else { return }
+        draft.name = generatedName
     }
 
     /// Aviso si el nombre ya lo usa otro ejercicio. No bloquea el guardado: el
@@ -212,6 +240,10 @@ struct ExerciseSettingsView: View {
                 TextField("Nombre del ejercicio", text: $draft.name)
                     .tacticalField()
                     .accessibilityLabel("Nombre del ejercicio")
+
+                GenerateNameButton {
+                    requestGenerateName()
+                }
 
                 if let warning: String = duplicateNameWarning {
                     Text(warning)
@@ -322,7 +354,7 @@ struct ExerciseSettingsView: View {
                     } label: {
                         Text("Sin elegir")
                     }
-                    ForEach(ExercisePattern.allCases) { option in
+                    ForEach(ExerciseFamily.allCases) { option in
                         Button {
                             draft.pattern = option
                         } label: {
@@ -335,7 +367,6 @@ struct ExerciseSettingsView: View {
                     }
                 }
 
-                if gripApplies {
                     menuRow(
                         code: "AGR",
                         title: "Agarre",
@@ -384,7 +415,6 @@ struct ExerciseSettingsView: View {
                             }
                         }
                     }
-                }
 
                 tacticalRule
 
@@ -459,6 +489,11 @@ struct ExerciseSettingsView: View {
     private var musclesPanel: some View {
         TacticalPanel(code: "MSC.04", title: "MÚSCULOS IMPLICADOS", contentPadding: 12.0) {
             VStack(alignment: .leading, spacing: 12.0) {
+                AnatomicalMuscleMapView(
+                    primaryMuscles: draft.primaryMuscles,
+                    secondaryMuscles: draft.secondaryMuscles
+                )
+
                 MuscleSelectionGrid(
                     title: "Principales",
                     code: "PRI",

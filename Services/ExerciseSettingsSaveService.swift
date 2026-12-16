@@ -121,7 +121,7 @@ public struct ExerciseSettingsDraft: Equatable {
     public var whenNotRecommended: String
     public var notes: String
     /// Patrón de movimiento y agarre (tabla `ExerciseOptions`).
-    var pattern: ExercisePattern? = nil
+    var pattern: ExerciseFamily? = nil
     var grip: ExerciseGrip? = nil
     var gripWidth: ExerciseGripWidth? = nil
     /// `true` solo si las opciones se leyeron correctamente al abrir la ficha.
@@ -161,7 +161,7 @@ public struct ExerciseSettingsDraft: Equatable {
     /// Aplica las opciones leídas de `ExerciseOptions`. `nil` significa que no
     /// hay fila: el ejercicio no tiene opciones elegidas.
     public mutating func applyOptions(_ row: ExerciseOptions?) {
-        pattern = row?.patternRaw.flatMap { ExercisePattern(rawValue: $0) }
+        pattern = row?.patternRaw.flatMap { ExerciseFamily(rawValue: $0) }
         grip = row?.gripRaw.flatMap { ExerciseGrip(rawValue: $0) }
         gripWidth = row?.gripWidthRaw.flatMap { ExerciseGripWidth(rawValue: $0) }
         optionsLoaded = true

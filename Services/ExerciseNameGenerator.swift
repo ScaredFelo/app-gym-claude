@@ -2,37 +2,6 @@ import Foundation
 
 // MARK: - Generador de nombre de ejercicio
 
-/// Patrón de movimiento elegido en EJE.03. Lista confirmada por el propietario
-/// (16-12-2026). Es un valor de presentación: no se guarda como clave.
-enum ExercisePattern: String, CaseIterable, Identifiable {
-    case press
-    case jalon
-    case remo
-    case curl
-    case sentadilla
-    case bisagra
-    case zancada
-    case aislamiento
-    case transporte
-
-    var id: String { rawValue }
-
-    /// Texto que aparece en el nombre generado.
-    var label: String {
-        switch self {
-        case .press: return "Press"
-        case .jalon: return "Jalón"
-        case .remo: return "Remo"
-        case .curl: return "Curl"
-        case .sentadilla: return "Sentadilla"
-        case .bisagra: return "Bisagra"
-        case .zancada: return "Zancada"
-        case .aislamiento: return "Aislamiento"
-        case .transporte: return "Transporte"
-        }
-    }
-}
-
 /// Agarre elegido en EJE.03. Solo tiene sentido en algunos patrones.
 enum ExerciseGrip: String, CaseIterable, Identifiable {
     case prono
@@ -71,14 +40,14 @@ enum ExerciseGripWidth: String, CaseIterable, Identifiable {
 
 /// Opciones que el usuario elige antes de que la app proponga el nombre.
 struct ExerciseNameOptions: Equatable {
-    var pattern: ExercisePattern?
+    var pattern: ExerciseFamily?
     var grip: ExerciseGrip?
     var gripWidth: ExerciseGripWidth?
     /// Nombre del equipamiento tal como se muestra en la app (p. ej. «Poleas»).
     var equipmentLabel: String?
 
     init(
-        pattern: ExercisePattern? = nil,
+        pattern: ExerciseFamily? = nil,
         grip: ExerciseGrip? = nil,
         gripWidth: ExerciseGripWidth? = nil,
         equipmentLabel: String? = nil
@@ -92,35 +61,40 @@ struct ExerciseNameOptions: Equatable {
 
 /// Genera el nombre sugerido y la clave con la que se detectan repetidos.
 ///
-/// Reglas (propuesta pendiente de validar con ejemplos reales):
-/// - Base: el patrón (p. ej. «Jalón»). Sin patrón no hay nombre sugerido.
-/// - El agarre se añade solo si está definido: «agarre ancho prono».
-///   Si hay ancho sin agarre, se ignora el ancho.
-/// - El equipamiento va entre paréntesis si se conoce.
+/// Reglas:
+/// - Base: la familia de movimiento (p. ej. «Press inclinado»). Sin familia no
+///   hay nombre sugerido.
+/// - Agarre, si está definido: «agarre neutro» o «agarre ancho prono».
+///   El ancho solo se añade si hay agarre.
+/// - Equipamiento, si se ha elegido: «con mancuernas», «con poleas».
 ///
-/// Ejemplo: patrón jalón, agarre neutro, poleas → «Jalón agarre neutro (Poleas)».
+/// Ejemplos: «Press inclinado con mancuernas»,
+/// «Tracción vertical agarre neutro con poleas».
+/// Un nombre que el usuario escriba a mano nunca se sobrescribe: eso lo decide
+/// la pantalla, no este generador.
 enum ExerciseNameGenerator {
 
-    /// Nombre sugerido, o `nil` si todavía no hay patrón elegido.
+    /// Nombre sugerido, o `nil` si no hay ni familia ni agarre elegidos.
+    /// El agarre siempre aparece en el nombre cuando está elegido, con o sin familia.
     static func suggestedName(for options: ExerciseNameOptions) -> String? {
-        guard let pattern = options.pattern else { return nil }
-
-        var name: String = pattern.label
+        var name: String = options.pattern?.label ?? ""
 
         if let grip = options.grip {
-            name += " agarre"
+            name += name.isEmpty ? "Agarre" : " agarre"
             if let width = options.gripWidth {
                 name += " \(width.label)"
             }
             name += " \(grip.label)"
         }
 
-        if let equipment = options.equipmentLabel?.trimmingCharacters(in: .whitespacesAndNewlines),
+        // El equipamiento solo no describe un ejercicio: sin familia ni agarre no hay nombre.
+        if !name.isEmpty,
+           let equipment = options.equipmentLabel?.trimmingCharacters(in: .whitespacesAndNewlines),
            !equipment.isEmpty {
-            name += " (\(equipment))"
+            name += " con \(equipment.lowercased())"
         }
 
-        return name
+        return name.isEmpty ? nil : name
     }
 
     /// Clave de comparación para detectar repetidos: minúsculas, sin acentos y
