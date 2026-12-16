@@ -87,11 +87,13 @@ public struct AddExerciseView: View {
                         .disabled(!canSave)
                 }
             }
-            .onChange(of: pattern) { _, _ in refreshSuggestedName() }
-            .onChange(of: grip) { _, newValue in
-                if newValue == nil { gripWidth = nil }
+            .onChange(of: pattern) { _, newValue in
+                // Limpia la configuración que el nuevo patrón no usa.
+                if newValue?.showsGrip != true { grip = nil }
+                if newValue?.showsGripWidth != true { gripWidth = nil }
                 refreshSuggestedName()
             }
+            .onChange(of: grip) { _, _ in refreshSuggestedName() }
             .onChange(of: gripWidth) { _, _ in refreshSuggestedName() }
             .onChange(of: equipmentType) { _, _ in refreshSuggestedName() }
             .onChange(of: isCompound) { _, newValue in applyDefaultTargetReps(for: newValue) }
@@ -262,22 +264,26 @@ public struct AddExerciseView: View {
                     }
                 }
 
-                ExerciseMenuRow(
-                    code: "AGR",
-                    title: "Agarre",
-                    currentValue: grip?.label ?? "Sin agarre"
-                ) {
-                    Button {
-                        grip = nil
-                    } label: {
-                        Text("Sin agarre")
-                    }
-                    ForEach(ExerciseGrip.allCases) { option in
-                        Button { grip = option } label: { Text(option.label) }
+                // El agarre solo importa en remos y tracciones verticales.
+                if pattern?.showsGrip == true {
+                    ExerciseMenuRow(
+                        code: "AGR",
+                        title: "Agarre",
+                        currentValue: grip?.label ?? "Sin agarre"
+                    ) {
+                        Button {
+                            grip = nil
+                        } label: {
+                            Text("Sin agarre")
+                        }
+                        ForEach(ExerciseGrip.allCases) { option in
+                            Button { grip = option } label: { Text(option.label) }
+                        }
                     }
                 }
 
-                if grip != nil {
+                // El ancho importa en press y en remos/tracciones.
+                if pattern?.showsGripWidth == true {
                     ExerciseMenuRow(
                         code: "ANC",
                         title: "Ancho de agarre",

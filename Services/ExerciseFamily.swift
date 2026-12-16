@@ -121,3 +121,23 @@ enum ExerciseFamily: String, CaseIterable, Identifiable {
         }
     }
 }
+
+// MARK: - Qué configuración muestra cada familia
+
+extension ExerciseFamily {
+    /// El agarre importa solo en remos y tracciones verticales.
+    var showsGrip: Bool {
+        switch self {
+        case .fpull01, .fpull03: return true
+        default: return false
+        }
+    }
+
+    /// El ancho importa en press y en remos/tracciones.
+    var showsGripWidth: Bool {
+        switch self {
+        case .fpush01, .fpush04, .fpull01, .fpull03: return true
+        default: return false
+        }
+    }
+}

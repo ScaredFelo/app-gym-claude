@@ -622,6 +622,8 @@ enum LaunchTasks {
         // Va después de la tabla base para que sus definiciones antiguas no
         // vuelvan a pisar la clasificación nueva.
         MockDataGenerator.alignCatalogEquipmentIfNeeded(context: context)
+        // Familia y agarre del catálogo: solo rellena ejercicios sin opciones.
+        ExerciseFamilyBackfill.runIfNeeded(context: context)
 
         // Sesiones que quedaron abiertas tras un cierre inesperado. La que se
         // va a reanudar se conserva intacta. Una sesión sin series solo se
