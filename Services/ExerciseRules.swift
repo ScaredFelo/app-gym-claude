@@ -225,6 +225,10 @@ enum ExerciseRules {
         for token in raw.components(separatedBy: ",") {
             let normalized: String = normalizedName(token)
             guard !normalized.isEmpty else { continue }
+            // Braquiorradial y ancóneo no existen en la app: se ignoran al leer el catálogo.
+            guard !ignoredCatalogMuscleTokens.contains(where: { (ignored: String) -> Bool in
+                return normalized.contains(ignored)
+            }) else { continue }
 
             // El catálogo nombra explícitamente las dos zonas. Se conservan
             // ambas en lugar de descartar «media» al elegir un solo grupo.
@@ -267,13 +271,25 @@ enum ExerciseRules {
         return catalogMuscles(primaryRaw: record.primaryRaw, secondaryRaw: record.secondaryRaw).secondary
     }
 
+    /// Músculos del catálogo que la app no modela. Se ignoran al leer el
+    /// catálogo, sin crear un grupo nuevo ni un secundario de antebrazo.
+    static let ignoredCatalogMuscleTokens: [String] = ["braquiorradial", "anconeo"]
+
+    /// `true` si el catálogo nombra el braquial como principal o secundario.
+    static func mentionsBrachialis(primaryRaw: String, secondaryRaw: String) -> Bool {
+        return muscleList(from: primaryRaw).contains(.brachialis)
+            || muscleList(from: secondaryRaw).contains(.brachialis)
+    }
+
     /// Clasificación muscular de un ejercicio del catálogo a partir de sus dos
     /// textos originales. Fuente única para el catálogo, la referencia de
     /// procedencia y la migración del braquial.
     ///
-    /// Regla del braquial (decisión del propietario, 17-12-2026): si el catálogo
-    /// lo nombra como principal o secundario, pasa a principal junto al bíceps
-    /// y el grupo objetivo es el braquial. El resto sigue las reglas normales.
+    /// Regla del braquial (decisión del propietario, 17-12-2026):
+    /// - Si el catálogo lo nombra como principal (curl martillo), el principal
+    ///   es el braquial junto al bíceps y el grupo objetivo es el braquial.
+    /// - Si lo nombra como secundario (curl bayesiano, predicador, barra EZ), el
+    ///   bíceps sigue como principal y el braquial pasa a secundario.
     static func catalogMuscles(
         primaryRaw: String,
         secondaryRaw: String
@@ -281,9 +297,7 @@ enum ExerciseRules {
         let primaryList: [MuscleGroup] = muscleList(from: primaryRaw)
         let secondaryList: [MuscleGroup] = muscleList(from: secondaryRaw)
 
-        let mentionsBrachialis: Bool = primaryList.contains(.brachialis)
-            || secondaryList.contains(.brachialis)
-        guard mentionsBrachialis else {
+        guard mentionsBrachialis(primaryRaw: primaryRaw, secondaryRaw: secondaryRaw) else {
             let primary: [MuscleGroup] = MuscleGroup.normalizedPrimaryList(primaryList)
             return (
                 primary: primary,
@@ -291,21 +305,32 @@ enum ExerciseRules {
             )
         }
 
-        var promoted: [MuscleGroup] = [.brachialis]
-        if primaryList.contains(.biceps) || secondaryList.contains(.biceps) {
-            promoted.append(.biceps)
-        }
-        for group in primaryList where group != .brachialis && group != .biceps {
-            promoted.append(group)
+        if primaryList.contains(.brachialis) {
+            var promoted: [MuscleGroup] = [.brachialis]
+            if primaryList.contains(.biceps) || secondaryList.contains(.biceps) {
+                promoted.append(.biceps)
+            }
+            for group in primaryList where group != .brachialis && group != .biceps {
+                promoted.append(group)
+            }
+            let primary: [MuscleGroup] = MuscleGroup.normalizedPrimaryList(promoted)
+            let remaining: [MuscleGroup] = secondaryList.filter { (group: MuscleGroup) -> Bool in
+                return group != .brachialis && group != .biceps
+            }
+            return (
+                primary: primary,
+                secondary: MuscleGroup.normalizedSecondaryList(remaining, excluding: primary)
+            )
         }
 
-        let primary: [MuscleGroup] = MuscleGroup.normalizedPrimaryList(promoted)
-        let remainingSecondary: [MuscleGroup] = secondaryList.filter { (group: MuscleGroup) -> Bool in
-            return group != .brachialis && group != .biceps
+        // El braquial solo es secundario: el principal del catálogo no cambia.
+        let primary: [MuscleGroup] = MuscleGroup.normalizedPrimaryList(primaryList)
+        let withBrachialis: [MuscleGroup] = [.brachialis] + secondaryList.filter { (group: MuscleGroup) -> Bool in
+            return group != .brachialis
         }
         return (
             primary: primary,
-            secondary: MuscleGroup.normalizedSecondaryList(remainingSecondary, excluding: primary)
+            secondary: MuscleGroup.normalizedSecondaryList(withBrachialis, excluding: primary)
         )
     }
 }

@@ -193,10 +193,10 @@ enum WeeklyMuscleVolumeService {
                 // secundario. La comparación es por identidad anatómica, así
                 // que no depende de nombres localizados.
                 let primaryIdentities: Set<MuscleGroup> = Set(info.primaryMuscles.map { (muscle: MuscleGroup) -> MuscleGroup in
-                    return muscle.anatomicalGroup
+                    return muscle.overlapKey
                 })
                 for muscle in MuscleGroup.analysisRepresentatives(info.secondaryMuscles) {
-                    guard !primaryIdentities.contains(muscle.anatomicalGroup) else { continue }
+                    guard !primaryIdentities.contains(muscle.overlapKey) else { continue }
                     summary.sets[muscle, default: MuscleSetVolume()].secondarySets += 1
                 }
             }
