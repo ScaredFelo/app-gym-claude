@@ -827,13 +827,16 @@ public enum ExerciseKnowledgeService {
             equipmentType: exercise.equipmentType
         )
         // Un ejercicio del catálogo que nombra el braquial usa la clasificación
-        // del catálogo (braquial y bíceps como principales), no el perfil por
-        // nombre, para que la reconciliación no vuelva a quitarlo.
+        // del catálogo (martillo: braquial y bíceps; resto: braquial secundario),
+        // no el perfil por nombre, para que la reconciliación no lo cambie.
         let catalog: (primary: [MuscleGroup], secondary: [MuscleGroup]) = ExerciseRules.catalogMuscles(
             primaryRaw: exercise.catalogPrimaryMusclesText,
             secondaryRaw: exercise.catalogSecondaryMusclesText
         )
-        if catalog.primary.contains(.brachialis) {
+        if ExerciseRules.mentionsBrachialis(
+            primaryRaw: exercise.catalogPrimaryMusclesText,
+            secondaryRaw: exercise.catalogSecondaryMusclesText
+        ) {
             info.primaryMuscles = catalog.primary
             info.secondaryMuscles = catalog.secondary
         }

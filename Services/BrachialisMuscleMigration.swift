@@ -3,8 +3,10 @@ import SwiftData
 
 // MARK: - Migración del braquial
 
-/// Pasa a principal (junto al bíceps) el braquial de los ejercicios del catálogo
-/// que ya estaban guardados, y deja el braquial como grupo objetivo.
+/// Ajusta a la regla del catálogo el braquial de los ejercicios guardados que lo
+/// nombran: en los curl martillo es principal junto al bíceps y grupo objetivo;
+/// en el resto el bíceps sigue como principal y el braquial pasa a secundario.
+/// (La versión 1 de esta migración dejaba el braquial como principal en todos.)
 ///
 /// Reglas:
 /// - Solo toca ejercicios cuyo texto de catálogo nombra el braquial, sin
@@ -19,8 +21,8 @@ import SwiftData
 ///   saltan, y la bandera solo se marca tras guardar correctamente.
 enum BrachialisMuscleMigration {
 
-    static let flagKey: String = "brachialisMuscleMigrationV1"
-    static let backupFileName: String = "brachialis-muscle-migration-backup-v1.json"
+    static let flagKey: String = "brachialisMuscleMigrationV2"
+    static let backupFileName: String = "brachialis-muscle-migration-backup-v2.json"
 
     /// Valores anteriores de un ejercicio, tal como estaban antes de migrar.
     struct BackupEntry: Codable, Equatable {
@@ -58,12 +60,21 @@ enum BrachialisMuscleMigration {
             let exercises: [Exercise] = try context.fetch(FetchDescriptor<Exercise>())
             let provenance: [UUID: MuscleClassificationProvenance] = try ExerciseKnowledgeService.batchProvenanceReader(context)
 
-            // Sin personalización manual y con el braquial aún sin migrar.
+            // Sin personalización manual y con una clasificación distinta de la
+            // regla del catálogo (martillo: braquial y bíceps principales; resto:
+            // bíceps principal y braquial secundario).
             let pending: [Exercise] = exercises.filter { (exercise: Exercise) -> Bool in
                 guard namesBrachialis(exercise) else { return false }
-                guard !exercise.primaryMuscles.contains(.brachialis) else { return false }
                 let flags: MuscleClassificationProvenance? = provenance[exercise.id]
-                return !(flags?.hasCustomPrimary ?? false) && !(flags?.hasCustomSecondary ?? false)
+                guard !(flags?.hasCustomPrimary ?? false), !(flags?.hasCustomSecondary ?? false) else {
+                    return false
+                }
+                let target: (primary: [MuscleGroup], secondary: [MuscleGroup]) = ExerciseRules.catalogMuscles(
+                    primaryRaw: exercise.catalogPrimaryMusclesText,
+                    secondaryRaw: exercise.catalogSecondaryMusclesText
+                )
+                return exercise.primaryMuscles != target.primary
+                    || exercise.secondaryMuscles != target.secondary
             }
 
             guard !pending.isEmpty else {

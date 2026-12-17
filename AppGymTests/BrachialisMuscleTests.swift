@@ -15,8 +15,9 @@ final class BrachialisMuscleTests: XCTestCase {
         XCTAssertEqual(ExerciseRules.muscleList(from: "Bíceps (Cabeza larga)"), [.biceps])
     }
 
-    func testBrachioradialisIsStillForearms() {
-        XCTAssertEqual(ExerciseRules.muscleList(from: "Braquiorradial"), [.forearms])
+    func testBrachioradialisAndAnconeusAreIgnoredInCatalog() {
+        XCTAssertEqual(ExerciseRules.muscleList(from: "Braquiorradial"), [])
+        XCTAssertEqual(ExerciseRules.muscleList(from: "Ancóneo"), [])
     }
 
     func testStoredRawValueMapsBack() {
@@ -25,31 +26,31 @@ final class BrachialisMuscleTests: XCTestCase {
 
     // MARK: - Clasificación de los ejercicios del catálogo
 
-    func testCurlWithBrachialisSecondaryPromotesBrachialisToPrimary() {
+    func testCurlWithBrachialisSecondaryKeepsBicepsPrimaryAndBrachialisSecondary() {
         let result = ExerciseRules.catalogMuscles(
             primaryRaw: "Bíceps (Cabeza larga)",
             secondaryRaw: "Braquial"
         )
-        XCTAssertEqual(result.primary, [.brachialis, .biceps])
-        XCTAssertEqual(result.secondary, [])
+        XCTAssertEqual(result.primary, [.biceps])
+        XCTAssertEqual(result.secondary, [.brachialis])
     }
 
-    func testHammerCurlKeepsBrachialisAsTargetAndForearmsAsSecondary() {
+    func testHammerCurlHasBrachialisAndBicepsPrimaryAndNoSecondary() {
         let result = ExerciseRules.catalogMuscles(
             primaryRaw: "Braquial",
             secondaryRaw: "Braquiorradial, Bíceps"
         )
         XCTAssertEqual(result.primary, [.brachialis, .biceps])
-        XCTAssertEqual(result.secondary, [.forearms])
+        XCTAssertEqual(result.secondary, [])
     }
 
-    func testBarCurlWithBrachialisAndBrachioradialis() {
+    func testBarCurlHasBrachialisSecondaryAndIgnoresBrachioradialis() {
         let result = ExerciseRules.catalogMuscles(
             primaryRaw: "Bíceps",
             secondaryRaw: "Braquial, Braquiorradial"
         )
-        XCTAssertEqual(result.primary, [.brachialis, .biceps])
-        XCTAssertEqual(result.secondary, [.forearms])
+        XCTAssertEqual(result.primary, [.biceps])
+        XCTAssertEqual(result.secondary, [.brachialis])
     }
 
     func testExercisesWithoutBrachialisKeepNormalRules() {
@@ -63,6 +64,13 @@ final class BrachialisMuscleTests: XCTestCase {
     }
 
     // MARK: - Identidad de análisis
+
+    func testBrachialisCanBeSecondaryNextToBicepsPrimary() {
+        XCTAssertEqual(
+            MuscleGroup.normalizedSecondaryList([.brachialis], excluding: [.biceps]),
+            [.brachialis]
+        )
+    }
 
     func testBrachialisAnalysesAsBiceps() {
         XCTAssertEqual(MuscleGroup.brachialis.anatomicalGroup, .biceps)

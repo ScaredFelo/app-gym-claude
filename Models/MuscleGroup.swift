@@ -110,6 +110,14 @@ public enum MuscleGroup: String, Codable, CaseIterable, Sendable, Identifiable {
         return self
     }
 
+    /// Clave con la que un secundario se compara con los principales para
+    /// evitar duplicados. Las porciones del deltoides comparten la del hombro.
+    /// El braquial conserva la suya: puede ser secundario aunque el bíceps sea
+    /// principal, porque se cuenta como complemento.
+    public var overlapKey: MuscleGroup {
+        return isDeltoidSubdivision ? .shoulder : self
+    }
+
     /// Región que se ilumina en los mapas corporales. El braquial no tiene
     /// región propia: se ilumina la del bíceps.
     public var mapRegion: MuscleGroup {
@@ -204,13 +212,13 @@ public enum MuscleGroup: String, Codable, CaseIterable, Sendable, Identifiable {
         excluding primary: [MuscleGroup]
     ) -> [MuscleGroup] {
         let primaryIdentities: Set<MuscleGroup> = Set(primary.map { (group: MuscleGroup) -> MuscleGroup in
-            return group.anatomicalGroup
+            return group.overlapKey
         })
 
         var result: [MuscleGroup] = []
         for group in groups {
             let normalized: MuscleGroup = group.isShoulder ? .shoulder : group
-            guard !primaryIdentities.contains(normalized.anatomicalGroup) else { continue }
+            guard !primaryIdentities.contains(normalized.overlapKey) else { continue }
             guard !result.contains(normalized) else { continue }
             result.append(normalized)
         }
