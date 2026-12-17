@@ -477,8 +477,11 @@ struct MuscleMapLegendView: View {
             for muscle in primaryMuscles + secondaryMuscles where !union.contains(muscle) {
                 union.append(muscle)
             }
+            let regions: Set<MuscleGroup> = Set(union.map { (muscle: MuscleGroup) -> MuscleGroup in
+                return muscle.mapRegion
+            })
             return MuscleGroup.allCases.filter { (muscle: MuscleGroup) -> Bool in
-                return union.contains(muscle)
+                return regions.contains(muscle)
             }
         }
     }

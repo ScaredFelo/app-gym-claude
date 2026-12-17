@@ -79,6 +79,10 @@ struct WeeklyMuscleVolumeSummary: Equatable {
         if group == .shoulder {
             return shoulderVolume.totalSets
         }
+        if group == .biceps {
+            // La fila de bíceps incluye el braquial, que cuenta como bíceps.
+            return volume(for: .biceps).totalSets + volume(for: .brachialis).totalSets
+        }
         return volume(for: group).totalSets
     }
 
@@ -178,9 +182,9 @@ enum WeeklyMuscleVolumeService {
                 // Una serie suma una unidad por músculo y categoría. El rol
                 // principal manda: un músculo que aparezca en las dos listas
                 // nunca se cuenta como objetivo y secundario a la vez.
-                var countedPrimary: Set<MuscleGroup> = []
-                for muscle in info.primaryMuscles {
-                    guard countedPrimary.insert(muscle).inserted else { continue }
+                // El braquial y el bíceps de un mismo ejercicio son una sola
+                // serie de bíceps: se cuenta el representante de cada identidad.
+                for muscle in MuscleGroup.analysisRepresentatives(info.primaryMuscles) {
                     summary.sets[muscle, default: MuscleSetVolume()].primarySets += 1
                 }
 
@@ -191,10 +195,8 @@ enum WeeklyMuscleVolumeService {
                 let primaryIdentities: Set<MuscleGroup> = Set(info.primaryMuscles.map { (muscle: MuscleGroup) -> MuscleGroup in
                     return muscle.anatomicalGroup
                 })
-                var countedSecondary: Set<MuscleGroup> = []
-                for muscle in info.secondaryMuscles {
+                for muscle in MuscleGroup.analysisRepresentatives(info.secondaryMuscles) {
                     guard !primaryIdentities.contains(muscle.anatomicalGroup) else { continue }
-                    guard countedSecondary.insert(muscle).inserted else { continue }
                     summary.sets[muscle, default: MuscleSetVolume()].secondarySets += 1
                 }
             }

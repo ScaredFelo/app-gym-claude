@@ -28,6 +28,10 @@ public enum MuscleGroup: String, Codable, CaseIterable, Sendable, Identifiable {
     case deltoidPosterior = "Deltoides posterior"
 
     case biceps = "Bíceps"
+    /// Braquial. Para análisis (volumen, recuperación y fatiga) cuenta como
+    /// bíceps; en la gráfica de volumen se dibuja como complemento dentro de la
+    /// fila de bíceps, con su propio color.
+    case brachialis = "Braquial"
     case triceps = "Tríceps"
     case forearms = "Antebrazos"
     case abs = "Abdominales / Core"
@@ -61,6 +65,8 @@ public enum MuscleGroup: String, Codable, CaseIterable, Sendable, Identifiable {
             return "Delt. posterior"
         case .biceps:
             return "Bíceps"
+        case .brachialis:
+            return "Braquial"
         case .triceps:
             return "Tríceps"
         case .forearms:
@@ -95,10 +101,40 @@ public enum MuscleGroup: String, Codable, CaseIterable, Sendable, Identifiable {
     }
 
     /// Grupo muscular anatómico al que pertenece el valor. Las tres porciones
-    /// del deltoides devuelven `.shoulder`: son un solo músculo. El resto de
-    /// grupos es su propio grupo, así que su comportamiento no cambia.
+    /// del deltoides devuelven `.shoulder`: son un solo músculo. El braquial
+    /// devuelve `.biceps` porque cuenta como bíceps en los análisis. El resto
+    /// de grupos es su propio grupo, así que su comportamiento no cambia.
     public var anatomicalGroup: MuscleGroup {
-        return isDeltoidSubdivision ? .shoulder : self
+        if isDeltoidSubdivision { return .shoulder }
+        if self == .brachialis { return .biceps }
+        return self
+    }
+
+    /// Región que se ilumina en los mapas corporales. El braquial no tiene
+    /// región propia: se ilumina la del bíceps.
+    public var mapRegion: MuscleGroup {
+        return self == .brachialis ? .biceps : self
+    }
+
+    /// Quita las repeticiones de una misma identidad de análisis (por ejemplo,
+    /// braquial y bíceps en un mismo ejercicio cuentan como una sola serie de
+    /// bíceps). Si aparece el braquial, es el representante, porque es el
+    /// dato más concreto. El orden se conserva.
+    public static func analysisRepresentatives(_ groups: [MuscleGroup]) -> [MuscleGroup] {
+        var result: [MuscleGroup] = []
+        for group in groups {
+            let identity: MuscleGroup = group.anatomicalGroup
+            if let index: Int = result.firstIndex(where: { (existing: MuscleGroup) -> Bool in
+                return existing.anatomicalGroup == identity
+            }) {
+                if group == .brachialis {
+                    result[index] = group
+                }
+                continue
+            }
+            result.append(group)
+        }
+        return result
     }
 
     /// `true` si el valor pertenece al hombro, ya sea la identidad general o
@@ -119,9 +155,10 @@ public enum MuscleGroup: String, Codable, CaseIterable, Sendable, Identifiable {
     public static let shoulderRowCategories: [MuscleGroup] = deltoidSubdivisions + [.shoulder]
 
     /// Filas de la gráfica de volumen. El hombro ocupa una sola fila: las
-    /// porciones se representan dentro de ella y nunca como filas propias.
+    /// porciones se representan dentro de ella y nunca como filas propias. El
+    /// braquial tampoco tiene fila: va dentro de la de bíceps.
     public static let progressRows: [MuscleGroup] = allCases.filter { (group: MuscleGroup) -> Bool in
-        return !group.isDeltoidSubdivision
+        return !group.isDeltoidSubdivision && group != .brachialis
     }
 
     /// Valores que pueden elegirse como músculo principal. El hombro se elige
@@ -187,6 +224,29 @@ public enum MuscleGroup: String, Codable, CaseIterable, Sendable, Identifiable {
     public static func analysisIdentityRawValue(for storedRawValue: String) -> String {
         guard let group: MuscleGroup = mappedValue(for: storedRawValue) else { return storedRawValue }
         return group.anatomicalGroup.rawValue
+    }
+
+    // MARK: - Copias de seguridad y braquial
+
+    /// Valor de `muscleGroupRaw` que escribe la copia de seguridad. Las
+    /// versiones anteriores no conocen el braquial y lo leerían como Pecho:
+    /// por compatibilidad se escribe el bíceps. Al restaurar, la lista de
+    /// principales conserva el braquial (ver `restoredMuscleGroup`).
+    public static func backupMuscleGroupRaw(_ storedRawValue: String) -> String {
+        return storedRawValue == MuscleGroup.brachialis.rawValue
+            ? MuscleGroup.biceps.rawValue
+            : storedRawValue
+    }
+
+    /// Grupo objetivo al restaurar una copia. Si la copia lleva bíceps como
+    /// grupo objetivo pero su lista de principales empieza por el braquial, el
+    /// grupo objetivo es el braquial (así se guardó en la versión que exportó).
+    public static func restoredMuscleGroup(muscleGroupRaw: String, primaryMusclesRaw: String?) -> MuscleGroup {
+        let stored: MuscleGroup = fromStoredRawValue(muscleGroupRaw)
+        guard stored == .biceps, let primaryRaw: String = primaryMusclesRaw else {
+            return stored
+        }
+        return decodeList(primaryRaw).first == .brachialis ? .brachialis : stored
     }
 
     // MARK: - Compatibilidad con valores guardados

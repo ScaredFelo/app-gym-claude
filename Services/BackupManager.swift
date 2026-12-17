@@ -1562,7 +1562,7 @@ enum BackupManager {
         return ExerciseBackupDTO(
             id: exercise.id,
             name: exercise.name,
-            muscleGroupRaw: exercise.muscleGroupRaw,
+            muscleGroupRaw: MuscleGroup.backupMuscleGroupRaw(exercise.muscleGroupRaw),
             equipmentTypeRaw: exercise.equipmentTypeRaw,
             requiresStraps: exercise.requiresStraps,
             targetRepsMin: exercise.targetRepsMin,
@@ -2971,7 +2971,10 @@ enum BackupManager {
             let exercise: Exercise = Exercise(
                 id: id,
                 name: snapshot.name,
-                muscleGroup: MuscleGroup.fromStoredRawValue(snapshot.muscleGroupRaw),
+                muscleGroup: MuscleGroup.restoredMuscleGroup(
+                    muscleGroupRaw: snapshot.muscleGroupRaw,
+                    primaryMusclesRaw: snapshot.primaryMusclesRaw
+                ),
                 equipmentType: EquipmentType.fromStoredRawValue(snapshot.equipmentTypeRaw),
                 requiresStraps: snapshot.requiresStraps,
                 targetRepsMin: snapshot.targetRepsMin,

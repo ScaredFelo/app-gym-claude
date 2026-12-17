@@ -259,15 +259,12 @@ public enum ExerciseKnowledgeService {
         let secondaryText: String = exercise.catalogSecondaryMusclesText
             .trimmingCharacters(in: .whitespacesAndNewlines)
 
-        let primary: [MuscleGroup]? = primaryText.isEmpty
-            ? nil
-            : MuscleGroup.normalizedPrimaryList(ExerciseRules.muscleList(from: primaryText))
-        let secondary: [MuscleGroup]? = secondaryText.isEmpty
-            ? nil
-            : MuscleGroup.normalizedSecondaryList(
-                ExerciseRules.muscleList(from: secondaryText),
-                excluding: primary ?? []
-            )
+        let muscles: (primary: [MuscleGroup], secondary: [MuscleGroup]) = ExerciseRules.catalogMuscles(
+            primaryRaw: primaryText,
+            secondaryRaw: secondaryText
+        )
+        let primary: [MuscleGroup]? = primaryText.isEmpty ? nil : muscles.primary
+        let secondary: [MuscleGroup]? = secondaryText.isEmpty ? nil : muscles.secondary
 
         return CatalogClassificationReference(primary: primary, secondary: secondary)
     }
@@ -824,11 +821,23 @@ public enum ExerciseKnowledgeService {
     }
 
     private static func inferredInfo(for exercise: Exercise) -> ResolvedExerciseInfo {
-        return inferredInfo(
+        var info: ResolvedExerciseInfo = inferredInfo(
             named: exercise.name,
             fallbackGroup: exercise.muscleGroup,
             equipmentType: exercise.equipmentType
         )
+        // Un ejercicio del catálogo que nombra el braquial usa la clasificación
+        // del catálogo (braquial y bíceps como principales), no el perfil por
+        // nombre, para que la reconciliación no vuelva a quitarlo.
+        let catalog: (primary: [MuscleGroup], secondary: [MuscleGroup]) = ExerciseRules.catalogMuscles(
+            primaryRaw: exercise.catalogPrimaryMusclesText,
+            secondaryRaw: exercise.catalogSecondaryMusclesText
+        )
+        if catalog.primary.contains(.brachialis) {
+            info.primaryMuscles = catalog.primary
+            info.secondaryMuscles = catalog.secondary
+        }
+        return info
     }
 
     private static func info(from profile: ExerciseKnowledgeProfile) -> ResolvedExerciseInfo {
@@ -882,7 +891,7 @@ public enum ExerciseKnowledgeService {
             return [.upperBack]
         case .deltoidPosterior:
             return [.upperBack, .forearms]
-        case .biceps:
+        case .biceps, .brachialis:
             return [.forearms]
         case .triceps:
             return [.forearms]
