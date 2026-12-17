@@ -14,8 +14,9 @@ import SwiftData
 /// - Los demás antiguos del grupo se eliminan tras reasignar sus referencias al
 ///   que se conserva:
 ///   - Rutinas (`RoutineExercise.exercise`).
-///   - Sesiones de entrenamiento (`WorkoutSession.exercise` y `exerciseID`). El
-///     nombre guardado en cada sesión (`exerciseName`) se deja como estaba.
+///   - Sesiones de entrenamiento (`WorkoutSession.exerciseRecords`, campo
+///     `exerciseID` de cada registro). El nombre guardado en cada registro
+///     (`exerciseName`) se deja como estaba.
 ///   - Opciones (`ExerciseOptions`): si el que se conserva no tiene fila, se mueve la
 ///     del antiguo; si no, se descarta la del antiguo.
 ///   - Procedencia de músculos (`ExerciseMuscleProvenance`) del antiguo: se elimina.
@@ -76,8 +77,15 @@ enum ExerciseNameSimplificationMigration {
                         link.exercise = keeper
                     }
                     for session in sessions {
-                        if session.exercise === old { session.exercise = keeper }
-                        if session.exerciseID == old.id { session.exerciseID = keeper.id }
+                        // Los ejercicios de una sesión están en `exerciseRecords`
+                        // (guardados como JSON). Solo se reescribe si hay cambios.
+                        var records: [WorkoutExerciseRecord] = session.exerciseRecords
+                        var recordsChanged: Bool = false
+                        for index in records.indices where records[index].exerciseID == old.id {
+                            records[index].exerciseID = keeper.id
+                            recordsChanged = true
+                        }
+                        if recordsChanged { session.exerciseRecords = records }
                     }
 
                     for row in options where row.exerciseID == old.id {
