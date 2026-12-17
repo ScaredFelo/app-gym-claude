@@ -30,7 +30,8 @@ public struct AddExerciseView: View {
     @State private var restSeconds = 90
 
     // 03 · Ejecución
-    @State private var isCompound: Bool = true
+    /// `nil` hasta que el usuario elige el tipo: es obligatorio para guardar.
+    @State private var isCompound: Bool? = nil
     @State private var requiresStraps = false
     @State private var pattern: ExerciseFamily?
     @State private var grip: ExerciseGrip?
@@ -96,7 +97,9 @@ public struct AddExerciseView: View {
             .onChange(of: grip) { _, _ in refreshSuggestedName() }
             .onChange(of: gripWidth) { _, _ in refreshSuggestedName() }
             .onChange(of: equipmentType) { _, _ in refreshSuggestedName() }
-            .onChange(of: isCompound) { _, newValue in applyDefaultTargetReps(for: newValue) }
+            .onChange(of: isCompound) { _, newValue in
+                if let newValue { applyDefaultTargetReps(for: newValue) }
+            }
             .alert("¿Cambiar el nombre?", isPresented: $showingGenerateConfirm) {
                 Button("Cambiar", role: .destructive) { applyGeneratedName() }
                 Button("Cancelar", role: .cancel) {}
@@ -245,12 +248,18 @@ public struct AddExerciseView: View {
                     .foregroundStyle(EndfieldPalette.textSecondary)
 
                 HStack(spacing: 6.0) {
-                    ExerciseSegmentButton(title: "COMPLEJO", isSelected: isCompound) {
+                    ExerciseSegmentButton(title: "COMPLEJO", isSelected: isCompound == true) {
                         isCompound = true
                     }
-                    ExerciseSegmentButton(title: "AISLAMIENTO", isSelected: !isCompound) {
+                    ExerciseSegmentButton(title: "AISLAMIENTO", isSelected: isCompound == false) {
                         isCompound = false
                     }
+                }
+
+                if isCompound == nil {
+                    Text("Elige el tipo de movimiento para poder guardar el ejercicio.")
+                        .font(EndfieldFont.label(8.0))
+                        .foregroundStyle(EndfieldPalette.textSecondary)
                 }
 
                 ExerciseMenuRow(
@@ -410,7 +419,7 @@ public struct AddExerciseView: View {
     }
 
     private var canSave: Bool {
-        !trimmedName.isEmpty && !primaryMuscles.isEmpty && equipmentType != nil
+        !trimmedName.isEmpty && !primaryMuscles.isEmpty && equipmentType != nil && isCompound != nil
     }
 
     // MARK: - Guardado
@@ -434,7 +443,7 @@ public struct AddExerciseView: View {
             targetRepsMin: targetRepsMin,
             targetRepsMax: targetRepsMax,
             defaultRestCondition: .timer(seconds: restSeconds),
-            isCompound: isCompound,
+            isCompound: isCompound ?? true,
             primaryMuscles: primary,
             secondaryMuscles: secondaryMuscles,
             whyGoodExercise: whyGoodExercise,
@@ -447,6 +456,8 @@ public struct AddExerciseView: View {
         newExercise.hasCustomRestCondition = true
         newExercise.hasCustomRequiresStraps = requiresStraps
         modelContext.insert(newExercise)
+        // El usuario ha elegido el tipo: el ejercicio ya no está pendiente.
+        modelContext.insert(ExerciseClassificationMark(exerciseID: newExercise.id))
 
         // Solo se guarda fila de opciones si el usuario eligió algo.
         if pattern != nil || grip != nil {

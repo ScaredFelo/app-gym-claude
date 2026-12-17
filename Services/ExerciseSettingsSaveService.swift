@@ -33,6 +33,9 @@ public struct ExerciseSettingsSnapshot: Equatable {
     /// Opciones (patrón y agarre) a guardar. Solo se escriben si `writesOptions`
     /// es `true`, es decir, si las opciones se leyeron bien al abrir la ficha.
     public var writesOptions: Bool = false
+    /// `true` si el usuario ha elegido el tipo de un ejercicio pendiente de
+    /// clasificar: el guardado añade la marca `ExerciseClassificationMark`.
+    public var marksClassified: Bool = false
     public var optionsPatternRaw: String? = nil
     public var optionsGripRaw: String? = nil
     public var optionsGripWidthRaw: String? = nil
@@ -56,11 +59,13 @@ public struct ExerciseSettingsSnapshot: Equatable {
         whenNotRecommended: String,
         notes: String,
         writesOptions: Bool = false,
+        marksClassified: Bool = false,
         optionsPatternRaw: String? = nil,
         optionsGripRaw: String? = nil,
         optionsGripWidthRaw: String? = nil
     ) {
         self.writesOptions = writesOptions
+        self.marksClassified = marksClassified
         self.optionsPatternRaw = optionsPatternRaw
         self.optionsGripRaw = optionsGripRaw
         self.optionsGripWidthRaw = optionsGripWidthRaw
@@ -113,6 +118,10 @@ public struct ExerciseSettingsDraft: Equatable {
     public var targetRepsMin: Int
     public var targetRepsMax: Int
     public var isCompound: Bool
+    /// `true` si el ejercicio aún no tiene el tipo confirmado (pendiente).
+    public private(set) var isClassificationPending: Bool = false
+    /// `true` cuando el tipo está confirmado: lo trae el ejercicio o lo eligió el usuario aquí.
+    public private(set) var isClassificationChosen: Bool = true
     public var primaryMuscles: [MuscleGroup]
     public var secondaryMuscles: [MuscleGroup]
     public var whyGoodExercise: String
@@ -220,6 +229,24 @@ public struct ExerciseSettingsDraft: Equatable {
         recordBaseline()
     }
 
+    /// Fija si el ejercicio está pendiente de clasificar. Un ejercicio pendiente
+    /// no muestra ningún tipo elegido hasta que el usuario lo pulse.
+    public mutating func setClassificationPending(_ pending: Bool) {
+        isClassificationPending = pending
+        isClassificationChosen = !pending
+    }
+
+    /// Elige compuesto (`true`) o aislamiento (`false`).
+    public mutating func selectMovement(isCompound value: Bool) {
+        isCompound = value
+        isClassificationChosen = true
+    }
+
+    /// `true` si la clasificación puede guardarse: no pendiente, o ya elegida.
+    public var hasResolvedClassification: Bool {
+        return !isClassificationPending || isClassificationChosen
+    }
+
     /// Congela los valores mostrados como referencia de procedencia.
     public mutating func recordBaseline() {
         initialRequiresStraps = requiresStraps
@@ -298,6 +325,7 @@ public struct ExerciseSettingsDraft: Equatable {
             whenNotRecommended: whenNotRecommended,
             notes: notes,
             writesOptions: optionsLoaded,
+            marksClassified: isClassificationPending && isClassificationChosen,
             optionsPatternRaw: pattern?.rawValue,
             optionsGripRaw: grip?.rawValue,
             optionsGripWidthRaw: gripWidth?.rawValue
@@ -661,6 +689,9 @@ public enum ExerciseSettingsSaveService {
             )
 
             apply(snapshot, to: exercise)
+            if snapshot.marksClassified {
+                try ExerciseClassificationMark.setClassified(true, exerciseID: exerciseID, in: context)
+            }
             try MuscleProvenanceStore.setFlags(provenance, for: exerciseID, in: context)
             do {
                 try writeOptions(snapshot, for: exerciseID, in: context)

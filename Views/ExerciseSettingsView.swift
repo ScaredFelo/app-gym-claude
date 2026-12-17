@@ -181,7 +181,7 @@ struct ExerciseSettingsView: View {
     }
 
     private var canSave: Bool {
-        return didLoadValues && editorAccess.allowsSave && !saveState.isSaving
+        return didLoadValues && editorAccess.allowsSave && !saveState.isSaving && draft.hasResolvedClassification
     }
 
     /// Visibilidad de la alerta ligada al estado: la alerta solo se cierra
@@ -427,13 +427,19 @@ struct ExerciseSettingsView: View {
                     .foregroundStyle(EndfieldPalette.textSecondary)
 
                 HStack(spacing: 6.0) {
-                    movementButton(title: "COMPLEJO", isSelected: draft.isCompound) {
-                        draft.isCompound = true
+                    movementButton(title: "COMPLEJO", isSelected: draft.isClassificationChosen && draft.isCompound) {
+                        draft.selectMovement(isCompound: true)
                     }
 
-                    movementButton(title: "AISLAMIENTO", isSelected: !draft.isCompound) {
-                        draft.isCompound = false
+                    movementButton(title: "AISLAMIENTO", isSelected: draft.isClassificationChosen && !draft.isCompound) {
+                        draft.selectMovement(isCompound: false)
                     }
+                }
+
+                if draft.isClassificationPending && !draft.isClassificationChosen {
+                    Text("Sin clasificar: elige compuesto o aislamiento para poder guardar.")
+                        .font(EndfieldFont.label(8.0))
+                        .foregroundStyle(EndfieldPalette.textSecondary)
                 }
                 .onChange(of: draft.isCompound) { _, _ in
                     draft.applyDefaultTargetRepsIfNeeded()
@@ -722,6 +728,18 @@ struct ExerciseSettingsView: View {
             draft.applyOptions(storedOptions)
         } catch {
             print("[Ajustes] No se pudieron leer las opciones del ejercicio: \(error)")
+        }
+
+        // Tipo compuesto/aislamiento pendiente. Si la lectura falla no se fuerza
+        // ninguna elección: se conserva el valor guardado.
+        do {
+            let classified: Bool = try ExerciseClassificationMark.isClassified(
+                exerciseID: draft.exerciseID,
+                in: modelContext
+            )
+            draft.setClassificationPending(!classified)
+        } catch {
+            print("[Ajustes] No se pudo leer la clasificación del ejercicio: \(error)")
         }
 
         let resolved: ResolvedExerciseInfo = ExerciseKnowledgeService.resolvedInfo(

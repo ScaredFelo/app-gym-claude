@@ -276,6 +276,9 @@ struct ExerciseBackupDTO: Codable, Equatable {
     // importación perdía las notas y los ajustes manuales del usuario.
 
     var isCompound: Bool? = nil
+    /// Tipo de movimiento confirmado (versión 11 de la base de datos). `nil` en
+    /// copias antiguas: al restaurar se aplica la regla del catálogo y la app.
+    var isClassified: Bool? = nil
     var primaryMusclesRaw: String? = nil
     var secondaryMusclesRaw: String? = nil
     var notes: String? = nil
@@ -1360,6 +1363,7 @@ enum BackupManager {
         // aparentemente válida: se propaga y la exportación se detiene.
         let exercises: [Exercise] = try context.fetch(FetchDescriptor<Exercise>())
         let provenanceByID: [UUID: MuscleClassificationProvenance] = try MuscleProvenanceStore.flagsByExerciseID(in: context)
+        let classifiedIDs: Set<UUID>? = try ExerciseClassificationMark.classifiedIDs(in: context)
         // Igual para el plan asistido y las carpetas: una copia sin ellos no
         // puede presentarse como completa. Solo un store sin esas tablas
         // (esquema anterior) se trata como «sin filas».
@@ -1397,7 +1401,8 @@ enum BackupManager {
         for exercise in exercises {
             let snapshot: ExerciseBackupDTO = makeExerciseDTO(
                 exercise,
-                provenance: provenanceByID[exercise.id] ?? .none
+                provenance: provenanceByID[exercise.id] ?? .none,
+                isClassified: classifiedIDs.map { (ids: Set<UUID>) -> Bool in ids.contains(exercise.id) }
             )
             let nameKey: String = normalizedName(exercise.name)
             if exerciseSnapshotsByName[nameKey] != nil {
@@ -1444,6 +1449,7 @@ enum BackupManager {
                     routine,
                     folderID: folderIDByRoutineID[routine.id],
                     provenanceByID: provenanceByID,
+                    classifiedIDs: classifiedIDs,
                     issues: &issues
                 )
             )
@@ -1498,6 +1504,7 @@ enum BackupManager {
         _ routine: Routine,
         folderID: UUID?,
         provenanceByID: [UUID: MuscleClassificationProvenance],
+        classifiedIDs: Set<UUID>?,
         issues: inout [BackupIssue]
     ) -> RoutineBackupDTO {
         let exercises: [RoutineExerciseBackupDTO] = routine.exercises
@@ -1526,7 +1533,11 @@ enum BackupManager {
                     restSeconds: routineExercise.restSeconds,
                     notes: routineExercise.notes,
                     exercise: exercise.map { (value: Exercise) -> ExerciseBackupDTO in
-                        return makeExerciseDTO(value, provenance: provenanceByID[value.id] ?? .none)
+                        return makeExerciseDTO(
+                            value,
+                            provenance: provenanceByID[value.id] ?? .none,
+                            isClassified: classifiedIDs.map { (ids: Set<UUID>) -> Bool in ids.contains(value.id) }
+                        )
                     },
                     exerciseID: exercise?.id,
                     hasCustomRest: routineExercise.hasCustomRest
@@ -1547,7 +1558,8 @@ enum BackupManager {
 
     private static func makeExerciseDTO(
         _ exercise: Exercise,
-        provenance: MuscleClassificationProvenance
+        provenance: MuscleClassificationProvenance,
+        isClassified: Bool?
     ) -> ExerciseBackupDTO {
         var restSeconds: Int? = nil
         var restTargetBPM: Int? = nil
@@ -1571,6 +1583,7 @@ enum BackupManager {
             defaultRestTargetBPM: restTargetBPM,
             trackingModeRaw: exercise.trackingModeRaw,
             isCompound: exercise.isCompound,
+            isClassified: isClassified,
             primaryMusclesRaw: exercise.primaryMusclesRaw,
             secondaryMusclesRaw: exercise.secondaryMusclesRaw,
             notes: exercise.notes,
@@ -2981,6 +2994,13 @@ enum BackupManager {
             )
 
             if let isCompound = snapshot.isCompound { exercise.isCompound = isCompound }
+            // Sin marca en la copia (formato antiguo): se clasifica solo lo que
+            // reconocen el catálogo o la app; el resto queda pendiente.
+            let classified: Bool = snapshot.isClassified
+                ?? ExerciseClassificationService.legacyIsClassified(name: snapshot.name)
+            if classified, ExerciseClassificationMark.isAvailable(in: context) {
+                context.insert(ExerciseClassificationMark(exerciseID: id))
+            }
             if let primary = snapshot.primaryMusclesRaw { exercise.primaryMusclesRaw = primary }
             if let secondary = snapshot.secondaryMusclesRaw { exercise.secondaryMusclesRaw = secondary }
             if let text = snapshot.catalogPrimaryMusclesText { exercise.catalogPrimaryMusclesText = text }

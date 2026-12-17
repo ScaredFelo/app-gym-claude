@@ -760,6 +760,10 @@ enum RoutineService {
         )
 
         context.insert(exercise)
+        // Procede del catálogo (`GeneratedExercise`): el tipo ya está confirmado.
+        if ExerciseClassificationMark.isAvailable(in: context) {
+            context.insert(ExerciseClassificationMark(exerciseID: exercise.id))
+        }
         library.add(exercise)
         return exercise
     }

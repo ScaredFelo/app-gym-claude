@@ -207,6 +207,19 @@ enum AppSchemaV10: VersionedSchema {
     }
 }
 
+/// Versión 11: añade la entidad `ExerciseClassificationMark` (tipo de movimiento
+/// confirmado). Es ligera: solo crea una tabla. Un ejercicio sin fila queda
+/// pendiente de clasificar; `Exercise.isCompound` no cambia de forma ni de
+/// valor por esta versión. La clasificación de los ejercicios existentes la
+/// hace `ExerciseClassificationService.runIfNeeded` al arrancar.
+enum AppSchemaV11: VersionedSchema {
+    static var versionIdentifier: Schema.Version { Schema.Version(11, 0, 0) }
+
+    static var models: [any PersistentModel.Type] {
+        AppSchemaV10.models + [ExerciseClassificationMark.self]
+    }
+}
+
 /// Plan de migración de SwiftData.
 ///
 /// Solo se registran las etapas que cambian de verdad la forma del esquema:
@@ -250,7 +263,8 @@ enum AppMigrationPlan: SchemaMigrationPlan {
             AppSchemaV7.self,
             AppSchemaV8.self,
             AppSchemaV9.self,
-            AppSchemaV10.self
+            AppSchemaV10.self,
+            AppSchemaV11.self
         ]
     }
     static var stages: [MigrationStage] {
@@ -260,7 +274,8 @@ enum AppMigrationPlan: SchemaMigrationPlan {
             .lightweight(fromVersion: AppSchemaV6.self, toVersion: AppSchemaV7.self),
             .lightweight(fromVersion: AppSchemaV7.self, toVersion: AppSchemaV8.self),
             .lightweight(fromVersion: AppSchemaV8.self, toVersion: AppSchemaV9.self),
-            .lightweight(fromVersion: AppSchemaV9.self, toVersion: AppSchemaV10.self)
+            .lightweight(fromVersion: AppSchemaV9.self, toVersion: AppSchemaV10.self),
+            .lightweight(fromVersion: AppSchemaV10.self, toVersion: AppSchemaV11.self)
         ]
     }
 }
@@ -371,7 +386,7 @@ enum StoreBootstrap {
     /// persistencia y migración siguen pasando su propio `storeURL` y, por
     /// tanto, siguen usando disco exactamente igual que antes.
     static func makeContainer(storeURL: URL? = nil) -> Outcome {
-        let schema = Schema(versionedSchema: AppSchemaV10.self)
+        let schema = Schema(versionedSchema: AppSchemaV11.self)
         let opensTemporaryStoreForTestHost: Bool = storeURL == nil && TestEnvironment.isTestHost
 
         do {
@@ -624,6 +639,8 @@ enum LaunchTasks {
         MockDataGenerator.alignCatalogEquipmentIfNeeded(context: context)
         // Nombres antiguos de la simplificación de duplicados: renombra y reasigna.
         ExerciseNameSimplificationMigration.runIfNeeded(context: context)
+        // Tipo compuesto/aislamiento: confirma el del catálogo y de la app; el resto queda pendiente.
+        ExerciseClassificationService.runIfNeeded(context: context)
         // Familia y agarre del catálogo: solo rellena ejercicios sin opciones.
         ExerciseFamilyBackfill.runIfNeeded(context: context)
 
