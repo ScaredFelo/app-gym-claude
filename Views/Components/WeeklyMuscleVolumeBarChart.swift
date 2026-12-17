@@ -16,6 +16,7 @@ enum WeeklyMuscleVolumeSegment: String, CaseIterable, Identifiable {
     case lateralDeltoid
     case posteriorDeltoid
     case shoulderSecondary
+    case brachialis
 
     var id: String { rawValue }
 }
@@ -33,6 +34,9 @@ enum WeeklyMuscleVolumePalette {
     static let posteriorDeltoid: Color = Color(red: 176.0 / 255.0, green: 120.0 / 255.0, blue: 255.0 / 255.0)
     /// Gris del trabajo general del hombro cuando participa como secundario.
     static let shoulderSecondary: Color = Color(white: 0.62)
+    /// Verde azulado del braquial, complemento de la fila de bíceps. Se separa
+    /// del amarillo de bíceps y de los azules de secundarias.
+    static let brachialis: Color = Color(red: 80.0 / 255.0, green: 220.0 / 255.0, blue: 160.0 / 255.0)
 
     /// Nota que separa las dos magnitudes de la gráfica.
     static let cardioNote: String = "La fila de cardio se mide en minutos (150 min de referencia), no en series."
@@ -44,6 +48,7 @@ enum WeeklyMuscleVolumePalette {
         case .lateralDeltoid: return lateralDeltoid
         case .posteriorDeltoid: return posteriorDeltoid
         case .shoulderSecondary: return shoulderSecondary
+        case .brachialis: return brachialis
         }
     }
 
@@ -60,6 +65,8 @@ enum WeeklyMuscleVolumePalette {
             return .lateralDeltoid
         case .deltoidPosterior:
             return .posteriorDeltoid
+        case .brachialis:
+            return .brachialis
         default:
             return .primary
         }
@@ -76,7 +83,8 @@ enum WeeklyMuscleVolumePalette {
         WeeklyMuscleVolumeLegendEntry(segment: .secondary, title: "Secundarias"),
         WeeklyMuscleVolumeLegendEntry(segment: .lateralDeltoid, title: "Deltoides lateral"),
         WeeklyMuscleVolumeLegendEntry(segment: .posteriorDeltoid, title: "Deltoides posterior"),
-        WeeklyMuscleVolumeLegendEntry(segment: .shoulderSecondary, title: "Hombro secundario")
+        WeeklyMuscleVolumeLegendEntry(segment: .shoulderSecondary, title: "Hombro secundario"),
+        WeeklyMuscleVolumeLegendEntry(segment: .brachialis, title: "Braquial (en bíceps)")
     ]
 }
 
@@ -224,6 +232,24 @@ struct WeeklyMuscleVolumeBarChart: View {
                             role: .secondary,
                             value: shoulder.secondarySets
                         )
+                    ],
+                    unitSuffix: "",
+                    scale: summary.maxTotalSets
+                )
+            }
+
+            if group == .biceps {
+                // El braquial cuenta como bíceps: su volumen va como segmento de
+                // otro color dentro de la misma fila.
+                let biceps: MuscleSetVolume = summary.volume(for: .biceps)
+                let brachialis: MuscleSetVolume = summary.volume(for: .brachialis)
+                return WeeklyMuscleVolumeItem(
+                    group: group,
+                    categories: [
+                        WeeklyMuscleVolumeItemCategory(muscle: .biceps, role: .primary, value: biceps.primarySets),
+                        WeeklyMuscleVolumeItemCategory(muscle: .biceps, role: .secondary, value: biceps.secondarySets),
+                        WeeklyMuscleVolumeItemCategory(muscle: .brachialis, role: .primary, value: brachialis.primarySets),
+                        WeeklyMuscleVolumeItemCategory(muscle: .brachialis, role: .secondary, value: brachialis.secondarySets)
                     ],
                     unitSuffix: "",
                     scale: summary.maxTotalSets

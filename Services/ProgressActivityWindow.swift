@@ -91,8 +91,14 @@ enum ProgressMuscleMapService {
     /// con la procedencia, así que una lista primaria vacía elegida a mano no
     /// reaparece aquí como músculo inferido.
     static func highlightedMuscles(in summary: WeeklyMuscleVolumeSummary) -> [MuscleGroup] {
+        // Cada músculo con series principales ilumina su región; el braquial
+        // ilumina la del bíceps.
+        var lit: Set<MuscleGroup> = []
+        for group in MuscleGroup.allCases where summary.volume(for: group).primarySets > 0 {
+            lit.insert(group.mapRegion)
+        }
         return MuscleGroup.allCases.filter { (group: MuscleGroup) -> Bool in
-            return summary.volume(for: group).primarySets > 0
+            return lit.contains(group)
         }
     }
 

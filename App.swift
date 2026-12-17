@@ -624,6 +624,9 @@ enum LaunchTasks {
         MockDataGenerator.alignCatalogEquipmentIfNeeded(context: context)
         // Nombres antiguos de la simplificación de duplicados: renombra y reasigna.
         ExerciseNameSimplificationMigration.runIfNeeded(context: context)
+        // Braquial: los ejercicios del catálogo que lo nombran pasan a principal
+        // junto al bíceps, con copia previa y sin tocar personalizaciones.
+        BrachialisMuscleMigration.runIfNeeded(context: context)
         // Familia y agarre del catálogo: solo rellena ejercicios sin opciones.
         ExerciseFamilyBackfill.runIfNeeded(context: context)
 

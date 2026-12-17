@@ -236,7 +236,9 @@ struct GeneratedSession: Identifiable {
     var primaryMuscleNames: [String] {
         var seen: [String] = []
         for exercise in exercises {
-            for muscle in exercise.primaryMuscles where !seen.contains(muscle.rawValue) {
+            // Braquial y bíceps de un mismo ejercicio cuentan como un solo bíceps
+            // en recuperación y fatiga.
+            for muscle in MuscleGroup.analysisRepresentatives(exercise.primaryMuscles) where !seen.contains(muscle.rawValue) {
                 seen.append(muscle.rawValue)
             }
         }
